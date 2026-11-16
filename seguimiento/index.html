@@ -186,6 +186,49 @@
     body:not(.seg-panel) #loginView{ max-width:none; padding-left:7vw; }
     body:not(.seg-panel) #loginView .login{ margin:14vh 0 0; }
   }
+
+  /* ---- Informe de pagos (v1.6): botón y documento A4 para imprimir o guardar en PDF ---- */
+  .inf-fila{ display:flex; justify-content:flex-end; margin-top:16px; }
+  .inf-btn{ background:transparent; border:1px solid var(--naranja); color:var(--naranja); font:700 13px 'Outfit',sans-serif;
+    padding:10px 16px; border-radius:9px; cursor:pointer; transition:background .12s, color .12s; }
+  .inf-btn:hover{ background:var(--naranja); color:#fff; }
+  @media(max-width:600px){ .inf-fila{ justify-content:stretch; } .inf-btn{ width:100%; } }
+  #informe{ display:none; }
+  @media print{
+    @page{ size:A4; margin:16mm 14mm; }
+    body.imprimiendo{ background:#fff !important; }
+    body.imprimiendo > *:not(#informe){ display:none !important; }
+    body.imprimiendo #informe{ display:block !important; }
+  }
+  #informe{ color:#222; font-family:'Work Sans',Arial,sans-serif; font-size:10.5pt; line-height:1.45; }
+  #informe .i-cab{ display:flex; align-items:center; gap:12px; border-bottom:2.5px solid #FC4C02; padding-bottom:10px; }
+  #informe .i-cab img{ height:40px; }
+  #informe .i-marca{ font-family:'Outfit',Arial,sans-serif; font-weight:800; font-size:17pt; letter-spacing:1px; color:#222; }
+  #informe .i-marca span{ color:#FC4C02; }
+  #informe .i-sub{ font-size:8pt; color:#777; letter-spacing:1.5px; text-transform:uppercase; }
+  #informe .i-der{ margin-left:auto; text-align:right; font-size:8.5pt; color:#555; }
+  #informe .i-der b{ display:block; font-family:'Outfit',Arial,sans-serif; font-size:12pt; color:#FC4C02; letter-spacing:1px; }
+  #informe h1{ font-family:'Outfit',Arial,sans-serif; font-size:15pt; margin:16px 0 2px; }
+  #informe .i-est{ color:#666; font-size:9.5pt; margin-bottom:6px; }
+  #informe h2{ font-family:'Outfit',Arial,sans-serif; font-size:11.5pt; color:#FC4C02; text-transform:uppercase; letter-spacing:1px;
+    margin:18px 0 8px; padding-bottom:4px; border-bottom:1px solid #eee; break-after:avoid; }
+  #informe .i-nota{ font-size:8.5pt; color:#777; margin:-4px 0 8px; }
+  #informe .i-res{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:8px 0 10px; }
+  #informe .i-res div{ border:1px solid #e3e3e3; border-radius:6px; padding:7px 8px; text-align:center; }
+  #informe .i-res b{ display:block; font-family:'Outfit',Arial,sans-serif; font-size:12pt; }
+  #informe .i-res span{ font-size:7.5pt; color:#777; text-transform:uppercase; letter-spacing:.5px; }
+  #informe .ok{ color:#2e8b57; } #informe .pend{ color:#c0392b; }
+  #informe table{ width:100%; border-collapse:collapse; font-size:9.5pt; }
+  #informe th{ text-align:right; font-size:7.5pt; color:#777; text-transform:uppercase; letter-spacing:.5px; border-bottom:1px solid #ccc; padding:4px 6px; }
+  #informe th:first-child, #informe td:first-child{ text-align:left; }
+  #informe td{ text-align:right; padding:5px 6px; border-bottom:1px solid #eee; vertical-align:top; }
+  #informe td:not(:first-child), #informe th{ white-space:nowrap; }
+  #informe tr{ break-inside:avoid; }
+  #informe tr.tot td{ font-weight:700; border-top:1.5px solid #222; border-bottom:none; }
+  #informe .i-sello{ display:inline-block; font-size:7pt; font-weight:700; letter-spacing:.5px; border-radius:3px; padding:0 4px; margin-left:6px; vertical-align:1px; }
+  #informe .i-sello.fin{ border:1px solid #2e8b57; color:#2e8b57; } #informe .i-sello.pct{ border:1px solid #c1451b; color:#c1451b; }
+  #informe .i-adic{ font-size:8pt; color:#777; }
+  #informe .i-pie{ margin-top:22px; padding-top:8px; border-top:1px solid #ddd; font-size:7.5pt; color:#888; }
 </style>
 <link rel="stylesheet" href="../media/hero/hero.css">
 </head>
@@ -223,8 +266,8 @@
 
   /* Versión del portal. Va en el pie, en gris: al cliente no le estorba y a ti
      te dice de inmediato si el navegador te está mostrando una copia vieja. */
-  const SEG_VERSION = "v1.5";
-  const SEG_FECHA   = "09-11-2026";
+  const SEG_VERSION = "v1.6";
+  const SEG_FECHA   = "16-11-2026";
   document.addEventListener('DOMContentLoaded', ()=>{
     const el = document.getElementById('segVer');
     if(el){ el.textContent = SEG_VERSION; el.title = 'Portal de seguimiento ' + SEG_VERSION + ' · ' + SEG_FECHA; }
@@ -259,7 +302,9 @@
     }
   }
 
+  let DATOS = null;   // lo último que mostró el portal: el informe sale de aquí, sin volver a pedirlo
   function render(p, cod){
+    DATOS = p;
     $("#loginView").classList.add("hidden");
     const v = $("#panelView");
     v.classList.remove("hidden");
@@ -326,6 +371,7 @@
           ${filas}
           <tr class="total"><td>TOTAL</td><td>${money(o.contrato)}</td><td>${money(o.abonado)}</td><td>${money(o.saldo)}</td></tr>
         </table>
+        ${p.restringido ? '' : '<div class="inf-fila"><button class="inf-btn" onclick="emitirInforme()">🖨 Emitir informe de pagos</button></div>'}
       </div>`;
     }
 
@@ -471,10 +517,69 @@
         <div class="avance-detalle"><span>Abonado: <b>${pctHon}%</b></span><span>Pendiente: <b>${100-pctHon}%</b></span></div>
         ${pagosHtml}
         ${cuotasHtml ? '<h3 class="cf-titulo">📅 Próximas cuotas pactadas</h3>'+cuotasHtml : ''}
+        ${obraHtml ? '' : '<div class="inf-fila"><button class="inf-btn" onclick="emitirInforme()">🖨 Emitir informe de pagos</button></div>'}
       </div>`}
     `;
     window.scrollTo(0,0);
   }
+
+  /* ---------- INFORME DE PAGOS (v1.6) ----------
+     Documento A4 con fecha y hora de emisión, para imprimir o guardar en PDF
+     desde el diálogo de impresión. Usa los mismos datos que ve el cliente en
+     pantalla. No imprime el código de acceso: es la llave del portal. */
+  window.emitirInforme = function(){
+    const p = DATOS; if(!p || p.restringido) return;
+    const ahora = new Date();
+    const fEmi = ahora.toLocaleDateString("es-CL",{day:"numeric",month:"long",year:"numeric",timeZone:"America/Santiago"});
+    const hEmi = ahora.toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"America/Santiago"});
+    const logo = (document.querySelector(".top img")||{}).src || "";
+    const pctDe = (a,t)=> t>0 ? Math.min(100,Math.max(0,Math.round(a/t*100))) : 0;
+    const fFecha = (f)=>{ const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(f||""); return m ? `${m[3]}-${m[2]}-${m[1]}` : (f||""); };
+    let h = `<div class="i-cab">${logo?`<img src="${logo}" alt="">`:""}
+        <div><div class="i-marca">AVER<span>ARQ</span></div><div class="i-sub">Arquitectura · Valle del Aconcagua · averarq.cl</div></div>
+        <div class="i-der"><b>ESTADO DE PAGOS</b>Emitido el ${fEmi}<br>a las ${hEmi} hrs</div></div>
+      <h1>${esc(p.nombre)}</h1><div class="i-est">${esc(p.estado||"")}</div>`;
+    const o = p.obra;
+    if(o && (o.obras||[]).length){
+      const filas = o.obras.map(x=>{
+        const sello = x.terminada ? '<span class="i-sello fin">TERMINADO</span>'
+          : ((x.avance!==null&&x.avance!==undefined) ? `<span class="i-sello pct">${Math.round(x.avance)}% EJECUTADO</span>` : '');
+        return `<tr><td>${esc(x.nombre)}${sello}${x.adicionales>0?`<div class="i-adic">incluye ${money(x.adicionales)} en obras adicionales acordadas</div>`:""}</td>
+          <td>${money(x.contrato)}</td><td>${money(x.abonado)}</td><td class="${x.saldo>0?"pend":"ok"}">${money(Math.abs(x.saldo))}${x.saldo<0?" a favor":""}</td></tr>`;
+      }).join("");
+      h += `<h2>Obra</h2>
+        <div class="i-nota">${o.obras.length} obra${o.obras.length===1?"":"s"}${o.terminadas?` · ${o.terminadas} terminada${o.terminadas===1?"":"s"}`:""}${o.enEjecucion?` · ${o.enEjecucion} en ejecución`:""}. Contrato de obra, independiente de los honorarios de arquitectura.</div>
+        <div class="i-res"><div><b>${money(o.contrato)}</b><span>Total obra</span></div><div><b class="ok">${money(o.abonado)}</b><span>Abonado</span></div>
+          <div><b class="${o.saldo>0?"pend":"ok"}">${money(o.saldo)}</b><span>Saldo pendiente</span></div><div><b>${o.pct}%</b><span>Abonado del total</span></div></div>
+        <table><tr><th>Obra</th><th>Contrato</th><th>Abonado</th><th>Saldo</th></tr>${filas}
+          <tr class="tot"><td>TOTAL</td><td>${money(o.contrato)}</td><td>${money(o.abonado)}</td><td>${money(o.saldo)}</td></tr></table>`;
+    }
+    if(p.total>0 || (p.pagos||[]).length){
+      const pagos = (p.pagos||[]).slice().sort((a,b)=>String(a.fecha||"").localeCompare(String(b.fecha||"")));
+      h += `<h2>Honorarios de arquitectura</h2>
+        <div class="i-nota">Contrato de diseño y tramitación. La obra se cobra por separado.</div>
+        <div class="i-res"><div><b>${money(p.total)}</b><span>Total proyecto</span></div><div><b class="ok">${money(p.totalAbonado)}</b><span>Abonado</span></div>
+          <div><b class="${p.saldo>0?"pend":"ok"}">${money(p.saldo)}</b><span>Saldo pendiente</span></div><div><b>${pctDe(p.totalAbonado,p.total)}%</b><span>Abonado del total</span></div></div>
+        ${pagos.length?`<table><tr><th>Fecha</th><th style="text-align:left">Medio</th><th style="text-align:left">Detalle</th><th>Monto</th></tr>
+          ${pagos.map(pg=>`<tr><td>${esc(fFecha(pg.fecha))}</td><td style="text-align:left">${esc(pg.metodo||"")}</td><td style="text-align:left">${esc(pg.nota||"")}</td><td>${money(pg.monto)}</td></tr>`).join("")}
+          <tr class="tot"><td>TOTAL ABONADO</td><td></td><td></td><td>${money(p.totalAbonado)}</td></tr></table>`:`<div class="i-nota">Aún no hay pagos registrados.</div>`}
+        ${(p.cuotasFuturas||[]).length?`<h2 style="font-size:10pt">Próximas cuotas pactadas</h2><table><tr><th>Fecha</th><th style="text-align:left">Detalle</th><th>Monto</th></tr>
+          ${p.cuotasFuturas.map(c=>`<tr><td>${esc(fFecha(c.fecha))}</td><td style="text-align:left">${esc(c.nota||"")}</td><td>${money(c.monto)}</td></tr>`).join("")}</table>`:""}`;
+    }
+    h += `<div class="i-pie">Documento informativo emitido desde el portal de seguimiento de Averarq el ${fEmi} a las ${hEmi} hrs. Refleja los pagos registrados a esa fecha; no reemplaza boletas ni facturas. Consultas: averarq.cl</div>`;
+    let el = document.getElementById("informe");
+    if(!el){ el = document.createElement("div"); el.id = "informe"; document.body.appendChild(el); }
+    el.innerHTML = h;
+    const tituloAntes = document.title;
+    const limpio = String(p.nombre||"proyecto").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\w]+/g,"_").replace(/^_|_$/g,"").slice(0,40);
+    document.title = "Estado_de_pagos_" + limpio + "_" + ahora.toLocaleDateString("sv-SE",{timeZone:"America/Santiago"});   // nombre sugerido del PDF
+    document.body.classList.add("imprimiendo");
+    const fin = ()=>{ document.body.classList.remove("imprimiendo"); document.title = tituloAntes; window.removeEventListener("afterprint", fin); };
+    window.addEventListener("afterprint", fin);
+    // En pantalla el informe nunca se ve (solo existe para imprimir), así que no hay apuro en limpiar:
+    // se limpia al cerrar el diálogo de impresión, también en el celular.
+    setTimeout(()=>window.print(), 60);
+  };
 
   function rowExp(label, estado){
     const ic = estado==="ok" ? '<span class="exp-ic ok">✓</span>'
