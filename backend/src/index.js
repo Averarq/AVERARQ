@@ -1,5 +1,6 @@
 // AVERARQ · Backend (Cloudflare Worker + KV, sin R2)
 // ============================================================================
+//  v13.2 · POST /api/boletas/leer-ahora: lectura a pedido (dispara la tarea programada) — 2026-11-19
 //  v13.1 · GET /api/version (para el botón único de publicación) — 2026-11-16
 //  v13 · BANDEJA DE BOLETAS: foto sin leer → lectura en la tarde → bandeja → GESTOR — 2026-11-12
 //  v12 · MASTERGRAFO: el grafo normativo, solo con token — 2026-11-04
@@ -52,6 +53,7 @@
 //   GET    /api/boletas/crudas        -> fotos sin leer, la más antigua primero
 //   POST   /api/boletas/crudas/:id    -> lectura de una foto: pasa a la bandeja (o queda marcada como no legible)
 //   GET    /api/boletas/instrucciones -> las instrucciones de lectura (una sola fuente)
+//   POST   /api/boletas/leer-ahora    -> dispara ya la tarea "Leer boletas del día" (secretos LECTURA_URL y LECTURA_TOKEN)
 //   POST   /api/boletas/foto          -> (opcional, con ANTHROPIC_API_KEY) la lee al tiro con la API de Claude
 //   POST   /api/boletas               -> deja en la bandeja boletas ya leídas (JSON .averarq)
 //   GET    /api/boletas/foto/:id      -> la foto original de una boleta
@@ -70,7 +72,7 @@
 import GESTOR_HTML from "./gestor.html";
 import BOLETAS_PROMPT from "./boletas_prompt.js";
 
-const BACKEND_VERSION = "v13.1";
+const BACKEND_VERSION = "v13.2";
 
 // Entrega el GESTOR inyectando el origen del propio Worker como URL de la nube
 function servirGestor(origin) {
@@ -778,6 +780,36 @@ export default {
             const porLeer = crudas.filter((k) => !(k.metadata && k.metadata.mal)).length;
             const noLegibles = crudas.length - porLeer;
             return json({ boletas, porLeer, noLegibles }, 200, origin);
+          }
+          // POST /api/boletas/leer-ahora -> pide la lectura sin esperar a la tarde.
+          // Dispara la tarea programada por su "API trigger" (token propio de esa tarea,
+          // guardado como secreto del Worker: nunca viaja a la página). Usa el plan de
+          // Claude, no créditos de API. Se frena si no hay fotos o si se pidió hace poco.
+          if (request.method === "POST" && parts[2] === "leer-ahora" && parts.length === 3) {
+            if (!env.LECTURA_URL || !env.LECTURA_TOKEN)
+              return json({ error: "La lectura a pedido no está configurada (faltan LECTURA_URL y LECTURA_TOKEN en el Worker)." }, 503, origin);
+            const crudas = (await listarTodo(kv, "boleta:cruda:")).filter((k) => !(k.metadata && k.metadata.mal));
+            if (!crudas.length) return json({ error: "No hay fotos por leer." }, 409, origin);
+            const ult = await kv.get("boletas:leer:ultima");
+            const hace = ult ? Date.now() - Date.parse(ult) : Infinity;
+            if (hace < 3 * 60 * 1000)
+              return json({ error: "Ya se pidió una lectura hace un momento: espera un par de minutos.", pedida: ult }, 429, origin);
+            const r = await fetch(env.LECTURA_URL, {
+              method: "POST",
+              headers: { "Authorization": "Bearer " + env.LECTURA_TOKEN, "anthropic-version": "2023-06-01", "Content-Type": "application/json" },
+              body: JSON.stringify({ text: `Lectura pedida a mano desde averarq.cl/boletas: ${crudas.length} foto(s) por leer.` }),
+            });
+            const out = await r.json().catch(() => null);
+            if (!r.ok) {
+              const msg = (out && out.error && out.error.message) || ("HTTP " + r.status);
+              const motivo = r.status === 401 ? "el token de la tarea no es válido (genera uno nuevo y vuelve a guardarlo)"
+                : r.status === 429 ? "se alcanzó el límite de lecturas por hora"
+                : r.status === 400 ? "la tarea está pausada o la petición no es válida" : msg;
+              return json({ error: "No se pudo pedir la lectura: " + motivo + "." }, 502, origin);
+            }
+            const ahora = new Date().toISOString();
+            await kv.put("boletas:leer:ultima", ahora);
+            return json({ ok: true, fotos: crudas.length, pedida: ahora, sesion: out && out.claude_code_session_url || null }, 200, origin);
           }
           // GET /api/boletas/instrucciones -> cómo leer una boleta (texto)
           if (request.method === "GET" && parts[2] === "instrucciones") {

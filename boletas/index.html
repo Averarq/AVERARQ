@@ -38,6 +38,9 @@
   .estado{ display:flex; justify-content:space-between; align-items:center; gap:10px; background:var(--g2); border:1px solid var(--g3); border-radius:12px; padding:12px 14px; font-size:13px; color:var(--neutro); margin-bottom:14px; }
   .estado b{ color:var(--cream); }
   .estado a{ color:var(--orange); text-decoration:none; font-weight:600; white-space:nowrap; }
+  .estado .acc-est{ display:flex; flex-direction:column; align-items:flex-end; gap:8px; }
+  .leer-btn{ background:var(--orange); color:#fff; border:none; border-radius:9px; padding:9px 13px; font:700 13px 'Outfit',sans-serif; cursor:pointer; white-space:nowrap; }
+  .leer-btn:disabled{ opacity:.55; cursor:default; }
   .lista{ display:grid; gap:10px; }
   .item{ display:grid; grid-template-columns:58px 1fr; gap:12px; background:var(--g2); border:1px solid var(--g3); border-radius:12px; padding:10px; }
   .item img{ width:58px; height:76px; object-fit:cover; border-radius:7px; background:var(--g3); }
@@ -237,18 +240,47 @@
     L.querySelectorAll("[data-re]").forEach(b=>b.onclick=async()=>{const cola=db?await colaTodas():mem;const e=cola.find(x=>x.id===b.dataset.re);if(e){e.estado="espera";e.intentos=0;e.error="";await guardar(e);pintar();procesar();}});
     L.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{if(db)await colaBorrar(b.dataset.del);else mem=mem.filter(x=>x.id!==b.dataset.del);pintar();});
   }
+  /* ---------- "Leer ahora": sube lo pendiente y pide la lectura sin esperar a la tarde ---------- */
+  let leyendo=null;        // {desde, fotos, mensaje} mientras la tarea está leyendo
+  let avisoLeer="";        // error o explicación del último intento
+  async function enCola(){return (db?await colaTodas():mem).filter(e=>e.estado==="espera"||e.estado==="leyendo").length;}
+  async function leerAhora(){
+    const b=$("#btnLeer"); if(b){b.disabled=true;b.textContent="Subiendo…";}
+    avisoLeer="";
+    await procesar();                                   // primero, lo que esté esperando en el teléfono
+    if(await enCola()){ avisoLeer=navigator.onLine?"Aún quedan fotos subiendo: intenta en un momento.":"Sin señal: las fotos esperan en el teléfono."; return bandeja(); }
+    if(b)b.textContent="Pidiendo lectura…";
+    try{
+      const r=await api("/api/boletas/leer-ahora",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok){ avisoLeer=j.error||("HTTP "+r.status); }
+      else { leyendo={desde:Date.now(),fotos:j.fotos||0}; seguirLectura(); }
+    }catch(e){ avisoLeer="Sin conexión: no pude pedir la lectura."; }
+    bandeja();
+  }
+  function seguirLectura(){              // revisa la bandeja cada 20 s hasta que termine (máx. 8 min)
+    setTimeout(async()=>{ if(!leyendo)return; await bandeja(); if(leyendo&&Date.now()-leyendo.desde<8*60000)seguirLectura(); else leyendo=null; },20000);
+  }
   async function bandeja(){
     const el=$("#estado");if(!cfg){el.innerHTML="<span>Conecta tu nube para empezar.</span>";return;}
     try{
       const r=await api("/api/boletas");if(!r.ok)throw new Error(r.status===401?"token":"HTTP "+r.status);
       const j=await r.json();const bs=j.boletas||[];const tot=bs.reduce((s,x)=>s+(+(x.boleta&&x.boleta.total)||0),0);
-      const pl=j.porLeer||0, nl=j.noLegibles||0;
+      const pl=j.porLeer||0, nl=j.noLegibles||0, cola=await enCola();
+      if(leyendo&&!pl){ leyendo=null; avisoLeer=""; }        // terminó: ya no queda nada por leer
       const lin=[];
-      if(pl)lin.push(`<b>${pl} foto${pl===1?"":"s"}</b> por leer esta tarde`);
+      if(leyendo)lin.push(`<span class="spin"></span><b>Leyendo ${pl} foto${pl===1?"":"s"}…</b><br>te llega el aviso al celular en 1 a 3 minutos`);
+      else if(pl)lin.push(`<b>${pl} foto${pl===1?"":"s"}</b> por leer esta tarde`);
+      if(cola)lin.push(`<b>${cola}</b> esperando subir desde el teléfono`);
       if(bs.length)lin.push(`<b>${bs.length} boleta${bs.length===1?"":"s"}</b> leída${bs.length===1?"":"s"} · ${CLP(tot)}, esperando obra`);
       if(nl)lin.push(`<span style="color:#f0997b">${nl} foto${nl===1?"":"s"} no se pudo leer</span>`);
-      el.innerHTML=lin.length?`<span>${lin.join("<br>")}</span>${bs.length?`<a href="../gestor/">Asignar ›</a>`:""}`
+      if(avisoLeer)lin.push(`<span style="color:#f0997b">${esc(avisoLeer)}</span>`);
+      const puedeLeer=!leyendo&&(pl>0||cola>0);
+      const acc=(puedeLeer?`<button class="leer-btn" id="btnLeer" title="Sube lo que esté pendiente y lee las fotos ahora, sin esperar a la tarde">⚡ Leer ahora</button>`:"")
+        +(bs.length?`<a href="../gestor/">Asignar ›</a>`:"");
+      el.innerHTML=lin.length?`<span>${lin.join("<br>")}</span>${acc?`<div class="acc-est">${acc}</div>`:""}`
         :`<span>Todo al día ✓</span><a href="../gestor/">GESTOR ›</a>`;
+      const b=$("#btnLeer"); if(b)b.onclick=leerAhora;
     }catch(e){el.innerHTML=navigator.onLine?`<span>No pude revisar la bandeja (${esc(e.message)}).</span>`:"<span>Sin conexión: las fotos esperan en el teléfono.</span>";}
   }
   function mostrarCfg(msg){$("#cfg").classList.remove("hidden");$("#acciones").classList.add("hidden");if(msg)$("#estado").innerHTML=`<span>${esc(msg)}</span>`;}
