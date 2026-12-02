@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Organizador Averarq v1.1 · Captación, Proyectos y Pagos</title>
+<title>Organizador Averarq v1.2 · Captación, Proyectos y Pagos</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -199,6 +199,8 @@
   .pc-exp-wrap.full{ border-color:rgba(63,174,106,.5); }
   .pc-exp-wrap.full .pc-exp-fill{ background:var(--verde); }
   .pc-exp-wrap.full .pc-exp-pct{ color:var(--verde); }
+  .pc-exp-wrap.pc-obra{ border-color:rgba(63,174,106,.45); }
+  .pc-obra-txt{ font-size:11.5px; font-weight:700; color:var(--verde); letter-spacing:.3px; }
 
   /* Código del portal del cliente */
   .cliente-cod-row{ display:flex; gap:8px; align-items:center; }
@@ -1020,6 +1022,13 @@
             <div class="cliente-cod-hint" id="obraHint">
               El portal mostrará, en un bloque aparte de los honorarios, el contrato, lo abonado y el saldo de <b>todas las obras de ese mandante</b> en el GESTOR. Nunca se muestran costos, proveedores ni utilidad. El tercero con código secundario no ve este bloque.
             </div>
+            <label class="cod2-toggle" style="margin-top:12px">
+              <input type="checkbox" id="p_soloObra" onchange="toggleSoloObra()">
+              <span>🔨 Solo construcción — sin permisos ni planos</span>
+            </label>
+            <div class="cliente-cod-hint">
+              Oculta el expediente en este proyecto y en el portal del cliente: la portada muestra solo el avance de la construcción. Lo que ya marcaste en el expediente no se borra; si lo vuelves a apagar, reaparece tal cual.
+            </div>
           </div>
         </div>
       </div>
@@ -1159,8 +1168,8 @@
 <script>
 /* Versión del ORGANIZADOR. Se sube al mismo tiempo que el archivo:
    así, si hay dos copias dando vueltas, se distinguen a simple vista. */
-const ORG_VERSION = "v1.1";
-const ORG_FECHA   = "06-10-2026";
+const ORG_VERSION = "v1.2";
+const ORG_FECHA   = "01-12-2026";
 (function(){
   const el = document.getElementById('orgVer');
   if(el){ el.textContent = ORG_VERSION; el.title = 'Organizador ' + ORG_VERSION + ' · ' + ORG_FECHA; }
@@ -1827,6 +1836,8 @@ function projCardHTML(p){
       <div class="pc-name">${p.nombre}</div>
       <div class="pc-estado">${p.estado}${fechaTxt? ' · '+fechaTxt : ''}</div>
       ${(function(){
+        if(p.soloObra && p.obraOn) return `<div class="pc-exp-wrap pc-obra" title="Proyecto solo de construcción: sin expediente de permisos">
+          <span class="pc-exp-ico">🔨</span><span class="pc-obra-txt">Solo construcción</span></div>`;
         if(!p.expediente) return '';
         const e = expEstado(p);
         const full = e.pct === 100;
@@ -2061,6 +2072,8 @@ function openProjModal(id){
     mostrarCodSecundario(p.codigoSecundario || '');
     document.getElementById('p_obraOn').checked = !!p.obraOn;
     document.getElementById('obraBody').style.display = p.obraOn ? 'block' : 'none';
+    document.getElementById('p_soloObra').checked = !!p.soloObra;
+    aplicarSoloObra(!!(p.soloObra && p.obraOn));
     prepararSelectObra(p.obraCliente || '');
     renderProjNotes(p.notas||[]);
   } else {
@@ -2074,6 +2087,8 @@ function openProjModal(id){
     mostrarCodSecundario('');
     document.getElementById('p_obraOn').checked = false;
     document.getElementById('obraBody').style.display = 'none';
+    document.getElementById('p_soloObra').checked = false;
+    aplicarSoloObra(false);
     prepararSelectObra('');
     renderProjNotes([]);
     renderPagosList(null);
@@ -2990,6 +3005,7 @@ function saveProj(){
     codigoSecundario:document.getElementById('p_codigoSecundario').value.trim().toUpperCase(),
     obraOn:document.getElementById('p_obraOn').checked,
     obraCliente:document.getElementById('p_obraCliente').value,
+    soloObra:document.getElementById('p_soloObra').checked,
   };
   if(editingProjId){
     Object.assign(proyectos.find(x=>x.id===editingProjId), data);
@@ -3008,11 +3024,28 @@ let clientesGestor = null;          // caché de la sesión
 function toggleObraGestor(){
   const on = document.getElementById('p_obraOn').checked;
   document.getElementById('obraBody').style.display = on ? 'block' : 'none';
+  aplicarSoloObra(on && document.getElementById('p_soloObra').checked);
   if(on) cargarClientesGestor();
   if(editingProjId){
     const p = proyectos.find(x=>x.id===editingProjId);
     if(p){ p.obraOn = on; saveProyectos(); }
   }
+}
+/* Solo construcción: el proyecto no lleva permisos. Se oculta la pestaña
+   Expediente (y su barra en la tarjeta y en el portal) sin borrar nada. */
+function toggleSoloObra(){
+  const on = document.getElementById('p_soloObra').checked;
+  aplicarSoloObra(on && document.getElementById('p_obraOn').checked);
+  if(editingProjId){
+    const p = proyectos.find(x=>x.id===editingProjId);
+    if(p){ p.soloObra = on; saveProyectos(); renderProyectos(); }
+  }
+}
+function aplicarSoloObra(on){
+  const btn = document.querySelector('.subtab-btn[data-subtab="expediente"]');
+  if(btn) btn.style.display = on ? 'none' : '';
+  const activa = document.querySelector('.subtab-btn.active');
+  if(on && activa && activa.dataset.subtab==='expediente') switchProjTab('datos');
 }
 function guardarObraCliente(){
   if(!editingProjId) return;

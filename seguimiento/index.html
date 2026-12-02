@@ -266,8 +266,8 @@
 
   /* Versión del portal. Va en el pie, en gris: al cliente no le estorba y a ti
      te dice de inmediato si el navegador te está mostrando una copia vieja. */
-  const SEG_VERSION = "v1.6";
-  const SEG_FECHA   = "16-11-2026";
+  const SEG_VERSION = "v1.7";
+  const SEG_FECHA = "01-12-2026";
   document.addEventListener('DOMContentLoaded', ()=>{
     const el = document.getElementById('segVer');
     if(el){ el.textContent = SEG_VERSION; el.title = 'Portal de seguimiento ' + SEG_VERSION + ' · ' + SEG_FECHA; }
@@ -468,12 +468,11 @@
         }).join("")
       : '';
 
-    v.innerHTML = `
-      <div class="proj-hero">
-        <div class="eyebrow">Proyecto</div>
-        <h1>${esc(p.nombre)}</h1>
-        <div class="estado">${esc(p.estado||"En proceso")}</div>
-        <div class="${heroObra?'hero-cols':''}">
+    // Proyecto solo de construcción (lo activa el arquitecto en el ORGANIZADOR):
+    // no lleva permisos, así que no se muestra el expediente ni su avance.
+    const solo = !!p.soloObra;
+    const hayHon = (p.total>0) || (p.pagos||[]).length>0;
+    const heroExp = `
           <div class="avance-box">
             <div class="avance-top">
               <span class="lbl">Avance del expediente</span>
@@ -484,18 +483,27 @@
               <span>Documentos: <b>${a.docsPct==null?'—':a.docsPct+'%'}</b></span>
               <span>Planos: <b>${a.planosPct==null?'—':a.planosPct+'%'}</b></span>
             </div>
-          </div>
-          ${heroObra}
-        </div>
+          </div>`;
+    const heroHtml = solo
+      ? heroObra
+      : `<div class="${heroObra?'hero-cols':''}">${heroExp}${heroObra}</div>`;
+
+    v.innerHTML = `
+      <div class="proj-hero">
+        <div class="eyebrow">Proyecto</div>
+        <h1>${esc(p.nombre)}</h1>
+        <div class="estado">${esc(p.estado||"En proceso")}</div>
+        ${heroHtml}
       </div>
 
+      ${solo ? '' : `
       <div class="seccion">
         <h2>🏛 Estado del expediente</h2>
         <div class="exp-cols">
           <div class="exp-col"><h3>Documentos</h3>${docsRows}</div>
           <div class="exp-col"><h3>Conjunto planimétrico</h3>${planosRows}</div>
         </div>
-      </div>
+      </div>`}
 
       <div class="seccion">
         <h2>📁 Documentos para descargar</h2>
@@ -504,7 +512,7 @@
 
       ${obraHtml}
 
-      ${p.restringido ? '' : `
+      ${(p.restringido || (solo && !hayHon)) ? '' : `
       <div class="seccion">
         <h2>💰 Honorarios de arquitectura</h2>
         <div class="obra-nota">Corresponde al contrato de diseño y tramitación. La obra se cobra por separado.</div>
