@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>GESTOR AVERARQ · Gestión integral de proyectos — v3.44</title>
+<title>GESTOR AVERARQ · Gestión integral de proyectos — v3.45</title>
 <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1440"><rect width="1440" height="1440" rx="220" fill="%23111311"/><polygon fill="%23fc4c02" points="879.25 931.98 523.94 931.98 702.32 489.3 752.32 617.77 855.82 617.77 740.88 332.49 666.62 332.49 384.85 1019.93 488.57 1019.74 914.32 1019.74 949.4 1107.51 1055.15 1107.47 983.44 930.64 879.25 931.98"/></svg>'>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
@@ -340,12 +340,174 @@ dialog h2{font-size:14px;letter-spacing:2px;margin-bottom:12px;color:var(--naran
 })();
 </script>
 
+<!-- ===== BARRA COMÚN AVERARQ (misma en ORGANIZADOR y GESTOR) · 2026-12-08 =====
+     Une las dos herramientas: saltar de una a otra sin volver a escribir la clave,
+     estado de la nube, aviso de respaldo y boletas pendientes. Lee la misma
+     configuración de nube que ya usan ambas (localStorage averarq_doc_config). -->
+<style>
+#avbar{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:14px;height:38px;padding:0 14px;
+  background:#0b0c0b;border-bottom:1px solid #2a2d29;font:500 12.5px/1 'Outfit','Segoe UI',system-ui,sans-serif;color:#cfcdc6;flex:0 0 auto;
+  box-sizing:border-box;width:100%;min-width:0}
+#avbar *{box-sizing:border-box}
+#avbar .avb-marca{display:flex;align-items:center;gap:7px;color:#eeeeec;text-decoration:none;font-weight:700;letter-spacing:1.5px;font-size:12px;flex:0 0 auto}
+#avbar .avb-marca svg{width:17px;height:17px;display:block}
+#avbar .avb-marca b{color:#fc4c02;font-weight:700}
+#avbar nav{display:flex;align-items:stretch;height:100%;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none}
+#avbar nav::-webkit-scrollbar{display:none}
+#avbar nav a{display:flex;align-items:center;gap:6px;padding:0 11px;color:#9aa094;text-decoration:none;border-bottom:2px solid transparent;white-space:nowrap;transition:color .15s,border-color .15s}
+#avbar nav a:hover{color:#eeeeec}
+#avbar nav a.activa{color:#eeeeec;border-bottom-color:#fc4c02;cursor:default;font-weight:600}
+#avbar .avb-num{background:#fc4c02;color:#fff;border-radius:9px;padding:2px 6px;font-size:10.5px;font-weight:700;line-height:1}
+#avbar .avb-esp{flex:1 1 auto}
+#avbar .avb-nube{display:flex;align-items:center;gap:6px;color:#9aa094;white-space:nowrap;flex:0 0 auto}
+#avbar .avb-dot{width:8px;height:8px;border-radius:50%;background:#55594f}
+#avbar .avb-dot.ok{background:#7fb069}
+#avbar .avb-dot.err{background:#ff6d33}
+#avbar .avb-resp{position:relative;flex:0 0 auto}
+#avbar .avb-resp>button{font:inherit;font-size:12px;cursor:pointer;border-radius:14px;padding:5px 11px;background:transparent;white-space:nowrap;
+  border:1px solid #3a3d37;color:#9aa094}
+#avbar .avb-resp>button.ok{border-color:#3f5a35;color:#7fb069}
+#avbar .avb-resp>button.warn{border-color:#6b5520;color:#e8b12c}
+#avbar .avb-resp>button.mal{border-color:#fc4c02;color:#ff6d33;font-weight:600}
+#avbar .avb-corto{display:none}
+#avbar .avb-resp>button.urg{background:#fc4c02;border-color:#fc4c02;color:#fff;font-weight:600}
+#avbar .avb-pop{display:none;position:absolute;right:0;top:calc(100% + 8px);width:290px;background:#191c19;border:1px solid #2e332c;border-radius:10px;
+  padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);color:#e8e6df;font-size:12.5px;line-height:1.5;z-index:70;white-space:normal}
+#avbar .avb-pop.abierto{display:block}
+#avbar .avb-pop b{color:#fff}
+#avbar .avb-pop code{display:block;margin:8px 0;background:#0b0c0b;border:1px solid #2a2d29;border-radius:6px;padding:7px 9px;font:11.5px/1.4 'Courier New',monospace;color:#cfcdc6;white-space:pre-wrap}
+#avbar .avb-pop .avb-acc{display:flex;gap:8px;margin-top:10px}
+#avbar .avb-pop .avb-acc button{flex:1;font:inherit;font-size:12px;padding:7px;border-radius:7px;cursor:pointer;border:1px solid #3a3d37;background:#20241f;color:#e8e6df}
+#avbar .avb-pop .avb-acc button.pri{background:#fc4c02;border-color:#fc4c02;color:#fff;font-weight:600}
+/* el aviso de respaldo propio de cada app pasa a la barra */
+body.con-avbar #avisoResp{display:none!important}
+body.con-avbar>header{top:38px}
+@media (max-width:760px){
+  #avbar{gap:8px;padding:0 10px}
+  #avbar .avb-marca span,#avbar .avb-nube span,#avbar .avb-hub{display:none!important}
+  #avbar nav a{padding:0 8px}
+  #avbar .avb-resp>button{padding:4px 9px;font-size:11.5px}
+  #avbar .avb-resp .avb-largo{display:none}
+  #avbar .avb-resp .avb-corto{display:inline}
+}
+</style>
+<div id="avbar" data-app="gestor">
+  <a class="avb-marca" data-dest="av/" title="Hub Averarq">
+    <svg viewBox="370 320 700 800" aria-hidden="true"><polygon fill="#fc4c02" points="879.25 931.98 523.94 931.98 702.32 489.3 752.32 617.77 855.82 617.77 740.88 332.49 666.62 332.49 384.85 1019.93 488.57 1019.74 914.32 1019.74 949.4 1107.51 1055.15 1107.47 983.44 930.64 879.25 931.98"/></svg>
+    <span>AVER<b>ARQ</b></span>
+  </a>
+  <nav>
+    <a data-app-link="organizador" data-dest="organizador/" title="Captación, proyectos y pagos">Organizador</a>
+    <a data-app-link="gestor" data-dest="gestor/" title="Cubicación, presupuesto y obra">Gestor</a>
+    <a data-app-link="boletas" data-dest="boletas/" title="Fotos de boletas">Boletas<span class="avb-num" id="avbBol" hidden></span></a>
+    <a class="avb-hub" data-dest="av/" title="Todas las herramientas">Hub</a>
+  </nav>
+  <div class="avb-esp"></div>
+  <div class="avb-nube" id="avbNube" title="Sin nube configurada"><i class="avb-dot" id="avbDot"></i><span id="avbNubeTxt">Sin nube</span></div>
+  <div class="avb-resp">
+    <button id="avbResp" type="button" hidden></button>
+    <div class="avb-pop" id="avbPop"></div>
+  </div>
+</div>
+<script>
+(function(){
+  "use strict";
+  var bar=document.getElementById("avbar"); if(!bar)return;
+  var APP=bar.getAttribute("data-app");
+  document.body.classList.add("con-avbar");
+  // Enlaces: en averarq.cl van dentro del mismo sitio (no se vuelve a pedir la clave);
+  // abierto desde el computador o desde el Worker, van a averarq.cl.
+  var enSitio=/(^|\.)averarq\.cl$/.test(location.hostname);
+  var base=enSitio?"/":"https://averarq.cl/";
+  bar.querySelectorAll("[data-dest]").forEach(function(a){ a.href=base+a.getAttribute("data-dest"); });
+  bar.querySelectorAll("[data-app-link]").forEach(function(a){
+    if(a.getAttribute("data-app-link")===APP){ a.classList.add("activa"); a.removeAttribute("href"); a.setAttribute("aria-current","page"); }
+  });
+
+  var $=function(id){return document.getElementById(id);};
+  function cfg(){ try{var c=JSON.parse(localStorage.getItem("averarq_doc_config")||"null");return (c&&c.url&&c.token)?c:null;}catch(e){return null;} }
+  function pedir(c,ruta){
+    return fetch(c.url.replace(/\/$/,"")+ruta,{headers:{Authorization:"Bearer "+c.token}}).then(function(r){
+      if(r.status===401)throw {token:true};
+      if(!r.ok)throw new Error("HTTP "+r.status);
+      return r.json();
+    });
+  }
+  function nube(cls,txt,tit){ $("avbDot").className="avb-dot "+cls; $("avbNubeTxt").textContent=txt; $("avbNube").title=tit||txt; }
+
+  var registro=null, POSP="averarq_respaldo_pospuesto";
+  function dias(){
+    if(!registro||!registro.fecha)return null;
+    var d=new Date(registro.fecha); if(isNaN(d))return null;
+    return Math.floor((Date.now()-d.getTime())/86400000);
+  }
+  function txtDias(n){ return n===null?"sin respaldo":(n===0?"hoy":(n===1?"hace 1 día":"hace "+n+" días")); }
+  function pintarResp(){
+    var b=$("avbResp"), n=dias();
+    b.hidden=false;
+    var hoy=new Date().toISOString().slice(0,10), posp="";
+    try{posp=localStorage.getItem(POSP)||"";}catch(e){}
+    var toca=(n===null||n>=7)&&posp!==hoy;
+    b.className=n===null||n>=14?(posp===hoy?"mal":"urg"):(n>=7?(posp===hoy?"warn":"mal"):(n>=5?"warn":"ok"));
+    b.innerHTML=(toca?"⚠ ":"")+'<span class="avb-largo">Respaldo · </span><span class="avb-corto">Resp. </span>'+txtDias(n);
+    b.title=n===null?"No hay respaldos registrados":"Último respaldo: "+new Date(registro.fecha).toLocaleString("es-CL")+(registro.equipo?" · "+registro.equipo:"");
+  }
+  function abrirPop(){
+    var p=$("avbPop"), n=dias();
+    if(p.classList.contains("abierto")){p.classList.remove("abierto");return;}
+    var cuando=n===null?"Todavía no hay ningún respaldo registrado.":
+      "Último respaldo: <b>"+txtDias(n)+"</b> ("+new Date(registro.fecha).toLocaleDateString("es-CL")+")."+
+      (registro.documentos?"<br>"+registro.documentos+" documentos guardados.":"");
+    p.innerHTML=cuando+
+      "<br><br>La nube no guarda versiones: si algo se borra ahí, se pierde. Conviene respaldar una vez por semana."+
+      "<br><br>Pídeselo a Claude con <b>«respalda»</b>, o en el computador de la oficina:"+
+      "<code>cd 0.AV\\averarq-backend\nnode respaldar.mjs</code>"+
+      '<div class="avb-acc">'+((n===null||n>=7)?'<button type="button" data-acc="posp">Recordar mañana</button>':"")+
+      '<button type="button" class="pri" data-acc="cerrar">Entendido</button></div>';
+    p.classList.add("abierto");
+  }
+  $("avbResp").addEventListener("click",function(e){e.stopPropagation();abrirPop();});
+  $("avbPop").addEventListener("click",function(e){
+    e.stopPropagation();
+    var a=e.target.getAttribute&&e.target.getAttribute("data-acc"); if(!a)return;
+    if(a==="posp"){ try{localStorage.setItem(POSP,new Date().toISOString().slice(0,10));}catch(_){ } pintarResp(); }
+    $("avbPop").classList.remove("abierto");
+  });
+  document.addEventListener("click",function(){ var p=$("avbPop"); if(p)p.classList.remove("abierto"); });
+
+  function pintarBoletas(d){
+    var el=$("avbBol");
+    var asignar=(d&&d.boletas||[]).length, leer=(d&&d.porLeer||[]).length, total=asignar+leer;
+    el.hidden=!total; el.textContent=total;
+    el.parentNode.title=total?(asignar?asignar+" por asignar en el GESTOR":"")+(asignar&&leer?" · ":"")+(leer?leer+" foto(s) por leer":""):"Fotos de boletas";
+  }
+
+  function refrescar(){
+    var c=cfg();
+    if(!c){ nube("","Sin nube","Esta copia trabaja solo en este navegador"); $("avbResp").hidden=true; pintarBoletas(null); return; }
+    pedir(c,"/api/respaldo/registro").then(function(d){
+      nube("ok","Nube","Conectado a la nube");
+      registro=(d&&d.registro)||null; pintarResp();
+    }).catch(function(e){
+      if(e&&e.token)nube("err","Clave de nube","El token guardado no es válido");
+      else nube("err","Sin conexión","No se pudo llegar a la nube");
+    });
+    pedir(c,"/api/boletas").then(pintarBoletas).catch(function(){});
+  }
+  refrescar();
+  setInterval(refrescar,5*60*1000);
+  document.addEventListener("visibilitychange",function(){ if(!document.hidden)refrescar(); });
+  window.avbarRefrescar=refrescar;
+})();
+</script>
+<!-- ===== /BARRA COMÚN ===== -->
+
 <div id="topbar">
   <a id="logo" href="https://averarq.cl" title="Ir a averarq.cl" style="text-decoration:none;color:inherit;cursor:pointer">
     <svg viewBox="370 320 700 800" xmlns="http://www.w3.org/2000/svg" aria-label="Averarq">
       <polygon fill="var(--naranja)" points="879.25 931.98 523.94 931.98 702.32 489.3 752.32 617.77 855.82 617.77 740.88 332.49 666.62 332.49 384.85 1019.93 488.57 1019.74 914.32 1019.74 949.4 1107.51 1055.15 1107.47 983.44 930.64 879.25 931.98"/>
     </svg>
-    AVER<b>ARQ</b><span><span class="lg-nom">GESTOR DE PROYECTO</span><span class="lg-ver">v3.44</span></span></a>
+    AVER<b>ARQ</b><span><span class="lg-nom">GESTOR DE PROYECTO</span><span class="lg-ver">v3.45</span></span></a>
   <input id="nomProyecto" type="text" placeholder="Nombre del proyecto" value="Proyecto sin título">
   <select id="selProyecto" title="Cambiar de proyecto"></select>
   <span id="nubeDot" class="nube-dot off" title="Sin nube"></span>
@@ -473,11 +635,12 @@ dialog h2{font-size:14px;letter-spacing:2px;margin-bottom:12px;color:var(--naran
 
 <div id="printArea"></div>
 <script>
-/* ================= GESTOR AVERARQ v3.44 =================
+/* ================= GESTOR AVERARQ v3.45 =================
+   v3.45 · Barra común AVERARQ arriba (Organizador · Gestor · Boletas · nube · respaldo)
    Herramienta de cubicación y presupuesto — averarq.cl
    Precios de materiales REFERENCIALES: calibrar con proveedores.
 ============================================================ */
-const GESTOR_VERSION="v3.44";
+const GESTOR_VERSION="v3.45";
 console.log("%c GESTOR AVERARQ "+GESTOR_VERSION+" cargado ","background:#fc4c02;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px");
 let PDF_OK=false;
 try{
