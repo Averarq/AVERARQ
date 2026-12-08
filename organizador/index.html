@@ -672,7 +672,7 @@
 })();
 </script>
 
-<!-- ===== BARRA COMÚN AVERARQ (misma en ORGANIZADOR y GESTOR) · 2026-12-08 =====
+<!-- ===== BARRA COMÚN AVERARQ (misma en ORGANIZADOR y GESTOR) · 2026-12-08 (v2: también en /boletas) =====
      Une las dos herramientas: saltar de una a otra sin volver a escribir la clave,
      estado de la nube, aviso de respaldo y boletas pendientes. Lee la misma
      configuración de nube que ya usan ambas (localStorage averarq_doc_config). -->
@@ -757,7 +757,11 @@ body.con-avbar>header{top:38px}
   });
 
   var $=function(id){return document.getElementById(id);};
-  function cfg(){ try{var c=JSON.parse(localStorage.getItem("averarq_doc_config")||"null");return (c&&c.url&&c.token)?c:null;}catch(e){return null;} }
+  function cfg(){
+    var ks=["averarq_doc_config","averarq_mg_config"];
+    for(var i=0;i<ks.length;i++){ try{var c=JSON.parse(localStorage.getItem(ks[i])||"null"); if(c&&c.url&&c.token)return c;}catch(e){} }
+    return null;
+  }
   function pedir(c,ruta){
     return fetch(c.url.replace(/\/$/,"")+ruta,{headers:{Authorization:"Bearer "+c.token}}).then(function(r){
       if(r.status===401)throw {token:true};
@@ -781,7 +785,7 @@ body.con-avbar>header{top:38px}
     try{posp=localStorage.getItem(POSP)||"";}catch(e){}
     var toca=(n===null||n>=7)&&posp!==hoy;
     b.className=n===null||n>=14?(posp===hoy?"mal":"urg"):(n>=7?(posp===hoy?"warn":"mal"):(n>=5?"warn":"ok"));
-    b.innerHTML=(toca?"⚠ ":"")+'<span class="avb-largo">Respaldo · </span><span class="avb-corto">Resp. </span>'+txtDias(n);
+    b.innerHTML=(toca?"⚠ ":"")+'<span class="avb-largo">Respaldo · '+txtDias(n)+'</span><span class="avb-corto">Resp. '+(n===null?"—":(n===0?"hoy":n+" d"))+'</span>';
     b.title=n===null?"No hay respaldos registrados":"Último respaldo: "+new Date(registro.fecha).toLocaleString("es-CL")+(registro.equipo?" · "+registro.equipo:"");
   }
   function abrirPop(){
@@ -809,7 +813,7 @@ body.con-avbar>header{top:38px}
 
   function pintarBoletas(d){
     var el=$("avbBol");
-    var asignar=(d&&d.boletas||[]).length, leer=(d&&d.porLeer||[]).length, total=asignar+leer;
+    var asignar=(d&&d.boletas||[]).length, pl=d&&d.porLeer, leer=typeof pl==="number"?pl:(pl||[]).length, total=asignar+leer;
     el.hidden=!total; el.textContent=total;
     el.parentNode.title=total?(asignar?asignar+" por asignar en el GESTOR":"")+(asignar&&leer?" · ":"")+(leer?leer+" foto(s) por leer":""):"Fotos de boletas";
   }
@@ -817,14 +821,20 @@ body.con-avbar>header{top:38px}
   function refrescar(){
     var c=cfg();
     if(!c){ nube("","Sin nube","Esta copia trabaja solo en este navegador"); $("avbResp").hidden=true; pintarBoletas(null); return; }
+    var bol=pedir(c,"/api/boletas").then(function(d){pintarBoletas(d);return true;}).catch(function(){return false;});
     pedir(c,"/api/respaldo/registro").then(function(d){
       nube("ok","Nube","Conectado a la nube");
       registro=(d&&d.registro)||null; pintarResp();
     }).catch(function(e){
-      if(e&&e.token)nube("err","Clave de nube","El token guardado no es válido");
-      else nube("err","Sin conexión","No se pudo llegar a la nube");
+      $("avbResp").hidden=true;
+      // en el celular puede estar guardada la llave que abre solo las boletas:
+      // la nube está bien, simplemente esa llave no ve los respaldos
+      bol.then(function(okBol){
+        if(okBol)nube("ok","Nube","Conectado a la nube (llave de boletas)");
+        else if(e&&e.token)nube("err","Clave de nube","El token guardado no es válido");
+        else nube("err","Sin conexión","No se pudo llegar a la nube");
+      });
     });
-    pedir(c,"/api/boletas").then(pintarBoletas).catch(function(){});
   }
   refrescar();
   setInterval(refrescar,5*60*1000);
