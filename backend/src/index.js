@@ -1,5 +1,6 @@
 // AVERARQ · Backend (Cloudflare Worker + KV, sin R2)
 // ============================================================================
+//  v13.3 · /api/seguimiento entrega soloObra (proyecto solo de construcción) — 2026-12-01
 //  v13.2 · POST /api/boletas/leer-ahora: lectura a pedido (dispara la tarea programada) — 2026-11-19
 //  v13.1 · GET /api/version (para el botón único de publicación) — 2026-11-16
 //  v13 · BANDEJA DE BOLETAS: foto sin leer → lectura en la tarde → bandeja → GESTOR — 2026-11-12
@@ -72,7 +73,7 @@
 import GESTOR_HTML from "./gestor.html";
 import BOLETAS_PROMPT from "./boletas_prompt.js";
 
-const BACKEND_VERSION = "v13.2";
+const BACKEND_VERSION = "v13.3";
 
 // Entrega el GESTOR inyectando el origen del propio Worker como URL de la nube
 function servirGestor(origin) {
@@ -535,6 +536,9 @@ export default {
             docOrden: p.docOrden || "nombre-asc",
             expediente: expedientePublico(p),
             restringido: restringido,
+            // Proyecto solo de construcción: el portal oculta expediente y planos.
+            // Exige el enlace con la obra activo; si no, la portada quedaría vacía.
+            soloObra: !!(p.soloObra && p.obraOn),
           };
           // Datos financieros SOLO para el cliente (código principal), nunca para terceros
           if (!restringido) {
