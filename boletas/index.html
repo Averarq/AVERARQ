@@ -25,6 +25,8 @@
   .top .tag{ font-size:11px; color:var(--neutro); border:1px solid rgba(255,255,255,.15); border-radius:20px; padding:2px 9px; }
   .top a{ margin-left:auto; color:var(--neutro); font-size:13px; text-decoration:none; border:1px solid rgba(255,255,255,.15); border-radius:8px; padding:6px 11px; background:rgba(17,17,16,.45); }
   /* El alto se fija aquí (no en hero.css): si la franja no carga, el texto no se monta sobre la barra */
+  .mano{ display:block; margin-top:6px; color:var(--cream); }
+  .mano a{ display:inline-block; margin-top:8px; background:var(--orange); color:#fff; font-weight:700; text-decoration:none; border-radius:9px; padding:8px 14px; }
   .hero-zona{ position:relative; margin-top:0; height:190px; overflow:hidden; }
   @media (max-width:1100px){ .hero-zona{ height:130px; } }
   .wrap{ position:relative; z-index:1; max-width:560px; margin:-70px auto 0; padding:0 16px 60px; }
@@ -413,17 +415,20 @@ body.con-avbar>header{top:38px}
   /* ---------- "Leer ahora": sube lo pendiente y pide la lectura sin esperar a la tarde ---------- */
   let leyendo=null;        // {desde, fotos, mensaje} mientras la tarea está leyendo
   let avisoLeer="";        // error o explicación del último intento
+  let pedirAMano=false;    // el Worker no puede lanzar la lectura: se lanza con "Ejecutar ahora" en la tarea
+  const TAREA_URL="https://claude.ai/scheduled-task/trig_0147k2y6FPFDy1tvDRHHpXQm";
   async function enCola(){return (db?await colaTodas():mem).filter(e=>e.estado==="espera"||e.estado==="leyendo").length;}
   async function leerAhora(){
     const b=$("#btnLeer"); if(b){b.disabled=true;b.textContent="Subiendo…";}
-    avisoLeer="";
+    avisoLeer=""; pedirAMano=false;
     await procesar();                                   // primero, lo que esté esperando en el teléfono
     if(await enCola()){ avisoLeer=navigator.onLine?"Aún quedan fotos subiendo: intenta en un momento.":"Sin señal: las fotos esperan en el teléfono."; return bandeja(); }
     if(b)b.textContent="Pidiendo lectura…";
     try{
       const r=await api("/api/boletas/leer-ahora",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
       const j=await r.json().catch(()=>({}));
-      if(!r.ok){ avisoLeer=j.error||("HTTP "+r.status); }
+      if(r.status===503){ pedirAMano=true; }                // sin llave de la tarea: plan B, un toque más
+      else if(!r.ok){ avisoLeer=j.error||("HTTP "+r.status); }
       else { leyendo={desde:Date.now(),fotos:j.fotos||0}; seguirLectura(); }
     }catch(e){ avisoLeer="Sin conexión: no pude pedir la lectura."; }
     bandeja();
@@ -445,12 +450,14 @@ body.con-avbar>header{top:38px}
       if(bs.length)lin.push(`<b>${bs.length} boleta${bs.length===1?"":"s"}</b> leída${bs.length===1?"":"s"} · ${CLP(tot)}, esperando obra`);
       if(nl)lin.push(`<span style="color:#f0997b">${nl} foto${nl===1?"":"s"} no se pudo leer</span>`);
       if(avisoLeer)lin.push(`<span style="color:#f0997b">${esc(avisoLeer)}</span>`);
-      const puedeLeer=!leyendo&&(pl>0||cola>0);
+      if(pedirAMano&&pl&&!leyendo)lin.push(`<span class="mano">✓ Fotos en la nube. Para leerlas ya, abre la tarea y toca <b>▷ Ejecutar ahora</b>.<br><a href="${TAREA_URL}" target="_blank" rel="noopener" id="btnTarea">Abrir la tarea ›</a></span>`);
+      const puedeLeer=!leyendo&&!(pedirAMano&&pl&&!cola)&&(pl>0||cola>0);
       const acc=(puedeLeer?`<button class="leer-btn" id="btnLeer" title="Sube lo que esté pendiente y lee las fotos ahora, sin esperar a la tarde">⚡ Leer ahora</button>`:"")
         +(bs.length?`<a href="../gestor/">Asignar ›</a>`:"");
       el.innerHTML=lin.length?`<span>${lin.join("<br>")}</span>${acc?`<div class="acc-est">${acc}</div>`:""}`
         :`<span>Todo al día ✓</span><a href="../gestor/">GESTOR ›</a>`;
       const b=$("#btnLeer"); if(b)b.onclick=leerAhora;
+      const bt=$("#btnTarea"); if(bt)bt.onclick=()=>{ pedirAMano=false; leyendo={desde:Date.now(),fotos:0}; setTimeout(bandeja,300); seguirLectura(); };
       if(window.avbarRefrescar)window.avbarRefrescar();   // el número de la barra común
     }catch(e){el.innerHTML=navigator.onLine?`<span>No pude revisar la bandeja (${esc(e.message)}).</span>`:"<span>Sin conexión: las fotos esperan en el teléfono.</span>";}
   }
