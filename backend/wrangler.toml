@@ -11,3 +11,8 @@ id = "401ec531e62e457fba941b793ef13697"
 type = "Text"
 globs = ["**/*.html"]
 fallthrough = true
+
+# Tarea horaria: cada hora en punto; la mensajería solo actúa a las 20:00 de Chile
+# (así no hay que tocar nada con el cambio de horario de invierno/verano)
+[triggers]
+crons = ["0 * * * *"]

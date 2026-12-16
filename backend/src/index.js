@@ -1,5 +1,6 @@
 // AVERARQ · Backend (Cloudflare Worker + KV, sin R2)
 // ============================================================================
+//  v14 · MENSAJERÍA: avisos al cliente (novedades 20:00, recordatorio de cuotas, a pedido) — 2026-12-16
 //  v13.3 · /api/seguimiento entrega soloObra (proyecto solo de construcción) — 2026-12-01
 //  v13.2 · POST /api/boletas/leer-ahora: lectura a pedido (dispara la tarea programada) — 2026-11-19
 //  v13.1 · GET /api/version (para el botón único de publicación) — 2026-11-16
@@ -65,6 +66,10 @@
 //   POST   /api/reindexar             -> escribe la metadata que falte (una vez)
 //   GET    /gestor                    -> la página del GESTOR (no es /api/)
 //   GET    /api/version               -> versión del Worker y del GESTOR que sirve (público, sin datos)
+//   GET    /api/mensajes[/previa|/historial|/whatsapp]  -> mensajería (ver src/mensajes.js)
+//   PUT    /api/mensajes/config       -> interruptores, contactos y plantillas
+//   POST   /api/mensajes/enviar|recordar|omitir|probar|correr|whatsapp/:id/hecho
+//   (tarea horaria) cada hora revisa si son las 20:00 en Chile y corre la mensajería
 //
 // Auth: header  Authorization: Bearer <API_TOKEN>   (wrangler secret put API_TOKEN)
 //       Las rutas /api/boletas/* aceptan además BOLETAS_TOKEN, un token que SOLO abre
@@ -72,8 +77,9 @@
 
 import GESTOR_HTML from "./gestor.html";
 import BOLETAS_PROMPT from "./boletas_prompt.js";
+import { crearMensajeria, MENSAJES_VERSION } from "./mensajes.js";
 
-const BACKEND_VERSION = "v13.3";
+const BACKEND_VERSION = "v14";
 
 // Entrega el GESTOR inyectando el origen del propio Worker como URL de la nube
 function servirGestor(origin) {
@@ -415,7 +421,16 @@ async function resumenObraCliente(env, cliente) {
   };
 }
 
+// Mensajería: recibe las mismas funciones que usa el portal, para que lo que se
+// informa al cliente sea exactamente lo que el cliente ve.
+const MSJ = crearMensajeria({ calcAvance, expedientePublico, listarTodo, docDesdeMeta, resumenObraCliente });
+
 export default {
+  // Tarea horaria (wrangler.toml → [triggers]): a las 20:00 de Chile corre la mensajería
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(MSJ.tick(env).catch((e) => console.log("mensajeria:", e && e.message)));
+  },
+
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin");
@@ -439,7 +454,7 @@ export default {
     // La usa PUBLICAR.bat para saber si el Worker en línea es el del computador.
     if (parts[1] === "version" && parts.length === 2 && request.method === "GET") {
       const g = GESTOR_HTML.match(/GESTOR_VERSION="([^"]+)"/);
-      return json({ backend: BACKEND_VERSION, gestor: g ? g[1] : null }, 200, origin);
+      return json({ backend: BACKEND_VERSION, gestor: g ? g[1] : null, mensajes: MENSAJES_VERSION }, 200, origin);
     }
 
     // ============================================================
@@ -612,6 +627,9 @@ export default {
     }
 
     try {
+      // ---------- MENSAJERÍA (avisos al cliente) ----------
+      if (parts[1] === "mensajes") return await MSJ.ruta(request, env, parts, url, origin, json);
+
       // ---------- ESTADO COMPLETO ----------
       if (parts[1] === "estado") {
         if (request.method === "GET") {
@@ -1177,6 +1195,10 @@ export default {
             // Cuadrilla del taller (maestros y tarifas)
             const cuadRaw = await kv.get("cuadrilla:global");
             await push(',"cuadrilla":' + (cuadRaw || "null"));
+
+            // Mensajería: interruptores, contactos de los clientes y plantillas
+            const msjRaw = await kv.get("msj:config");
+            await push(',"mensajes":' + (msjRaw || "null"));
 
             // Bandeja de boletas: lo leído que todavía no se asigna a una obra.
             // Las fotos viajan solo con ?docs=1, como el contenido de los documentos.

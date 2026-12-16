@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Organizador Averarq v1.3 · Captación, Proyectos y Pagos</title>
+<title>Organizador Averarq v1.4 · Captación, Proyectos y Pagos</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -214,7 +214,7 @@
   #p_codigoSecundario{ color:var(--verde) !important; }
   .pc-actions{ display:flex; gap:6px; flex-shrink:0; }
   .pc-btn{ background:var(--ink); border:1px solid #3a3c3b; border-radius:7px; width:34px; height:34px; font-size:14px; cursor:pointer; transition:all .12s; }
-  .pc-edit:hover{ border-color:var(--orange); color:var(--orange); }
+  .pc-edit:hover,.pc-msj:hover{ border-color:var(--orange); color:var(--orange); }
   .pc-del-btn:hover{ border-color:var(--rojo); color:var(--rojo); }
   .proj-card .pc-badge{
     font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.4px;
@@ -672,7 +672,7 @@
 })();
 </script>
 
-<!-- ===== BARRA COMÚN AVERARQ (misma en ORGANIZADOR y GESTOR) · 2026-12-08 (v2: también en /boletas) =====
+<!-- ===== BARRA COMÚN AVERARQ (misma en ORGANIZADOR y GESTOR) · 2026-12-08 (v2: también en /boletas · v3 2026-12-16: Mensajes) =====
      Une las dos herramientas: saltar de una a otra sin volver a escribir la clave,
      estado de la nube, aviso de respaldo y boletas pendientes. Lee la misma
      configuración de nube que ya usan ambas (localStorage averarq_doc_config). -->
@@ -689,6 +689,7 @@
 #avbar nav a{display:flex;align-items:center;gap:6px;padding:0 11px;color:#9aa094;text-decoration:none;border-bottom:2px solid transparent;white-space:nowrap;transition:color .15s,border-color .15s}
 #avbar nav a:hover{color:#eeeeec}
 #avbar nav a.activa{color:#eeeeec;border-bottom-color:#fc4c02;cursor:default;font-weight:600}
+#avbar .avb-c{display:none}
 #avbar .avb-num{background:#fc4c02;color:#fff;border-radius:9px;padding:2px 6px;font-size:10.5px;font-weight:700;line-height:1}
 #avbar .avb-esp{flex:1 1 auto}
 #avbar .avb-nube{display:flex;align-items:center;gap:6px;color:#9aa094;white-space:nowrap;flex:0 0 auto}
@@ -718,6 +719,7 @@ body.con-avbar>header{top:38px}
   #avbar{gap:8px;padding:0 10px}
   #avbar .avb-marca span,#avbar .avb-nube span,#avbar .avb-hub{display:none!important}
   #avbar nav a{padding:0 8px}
+  #avbar .avb-l{display:none} #avbar .avb-c{display:inline}
   #avbar .avb-resp>button{padding:4px 9px;font-size:11.5px}
   #avbar .avb-resp .avb-largo{display:none}
   #avbar .avb-resp .avb-corto{display:inline}
@@ -729,9 +731,10 @@ body.con-avbar>header{top:38px}
     <span>AVER<b>ARQ</b></span>
   </a>
   <nav>
-    <a data-app-link="organizador" data-dest="organizador/" title="Captación, proyectos y pagos">Organizador</a>
+    <a data-app-link="organizador" data-dest="organizador/" title="Captación, proyectos y pagos"><span class="avb-l">Organizador</span><span class="avb-c">Org.</span></a>
     <a data-app-link="gestor" data-dest="gestor/" title="Cubicación, presupuesto y obra">Gestor</a>
     <a data-app-link="boletas" data-dest="boletas/" title="Fotos de boletas">Boletas<span class="avb-num" id="avbBol" hidden></span></a>
+    <a data-app-link="mensajeria" data-dest="mensajeria/" title="Avisos automáticos a clientes">Mensajes</a>
     <a class="avb-hub" data-dest="av/" title="Todas las herramientas">Hub</a>
   </nav>
   <div class="avb-esp"></div>
@@ -755,6 +758,9 @@ body.con-avbar>header{top:38px}
   bar.querySelectorAll("[data-app-link]").forEach(function(a){
     if(a.getAttribute("data-app-link")===APP){ a.classList.add("activa"); a.removeAttribute("href"); a.setAttribute("aria-current","page"); }
   });
+  // en pantallas angostas la barra se desplaza: que la pestaña actual quede a la vista
+  var act=bar.querySelector("nav a.activa"), nav=bar.querySelector("nav");
+  if(act&&nav&&nav.scrollWidth>nav.clientWidth)nav.scrollLeft=Math.max(0,act.offsetLeft-nav.clientWidth/2+act.offsetWidth/2);
 
   var $=function(id){return document.getElementById(id);};
   function cfg(){
@@ -1340,8 +1346,8 @@ body.con-avbar>header{top:38px}
 <script>
 /* Versión del ORGANIZADOR. Se sube al mismo tiempo que el archivo:
    así, si hay dos copias dando vueltas, se distinguen a simple vista. */
-const ORG_VERSION = "v1.3";
-const ORG_FECHA   = "08-12-2026";
+const ORG_VERSION = "v1.4";
+const ORG_FECHA   = "16-12-2026";
 (function(){
   const el = document.getElementById('orgVer');
   if(el){ el.textContent = ORG_VERSION; el.title = 'Organizador ' + ORG_VERSION + ' · ' + ORG_FECHA; }
@@ -1976,6 +1982,11 @@ function switchView(v){
   renderChart();
 }
 
+// ✉ Avisar al cliente: abre la Mensajería con este proyecto elegido
+function avisarCliente(id){
+  const base = /(^|\.)averarq\.cl$/.test(location.hostname) ? '/' : 'https://averarq.cl/';
+  location.href = base + 'mensajeria/?p=' + encodeURIComponent(id);
+}
 function renderProyectos(){
   const total = proyectos.length;
   const alta = proyectos.filter(p=>p.prioridad==='alta').length;
@@ -2023,6 +2034,7 @@ function projCardHTML(p){
     ${checkbox}
     <div class="pc-pago">${pagoTexto(p)}</div>
     <div class="pc-actions">
+      <button class="pc-btn pc-msj" onclick="avisarCliente('${p.id}')" title="Avisar al cliente (Mensajería)">✉</button>
       <button class="pc-btn pc-edit" onclick="openProjModal('${p.id}')" title="Editar">✎</button>
       <button class="pc-btn pc-del-btn" onclick="deleteProjDirect('${p.id}')" title="Eliminar">🗑</button>
     </div>

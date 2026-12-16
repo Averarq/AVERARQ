@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#111110">
+<title>Mensajería · Averarq</title>
+<link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1440"><rect width="1440" height="1440" rx="220" fill="%23111311"/><polygon fill="%23fc4c02" points="879.25 931.98 523.94 931.98 702.32 489.3 752.32 617.77 855.82 617.77 740.88 332.49 666.62 332.49 384.85 1019.93 488.57 1019.74 914.32 1019.74 949.4 1107.51 1055.15 1107.47 983.44 930.64 879.25 931.98"/></svg>'>
+<style>
+  /* ===================================================================
+     MENSAJERÍA AVERARQ · v1 · 2026-12-16
+     Avisos al cliente: el resumen de novedades de las 20:00, el recordatorio
+     de cuota 2 días antes, el envío a pedido y el WhatsApp con un toque.
+     Todo lo decide el Worker (src/mensajes.js); esta página solo lo muestra
+     y guarda los interruptores, los contactos y las plantillas.
+     =================================================================== */
+  :root{ --orange:#FC4C02; --orange2:#ff6d33; --ink:#191b1a; --g1:#212322; --g2:#2b2d2c; --g3:#383a38; --cream:#EEEEEC; --neutro:#c7c9c7; --gris:#8a8c8a; --ok:#7fb069; --warn:#e8b12c; --rojo:#f0997b; }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  [hidden]{ display:none !important; }
+  html,body{ background:var(--ink); }
+  body{ color:var(--cream); font:15px/1.45 'Outfit','Segoe UI',system-ui,sans-serif; min-height:100vh; -webkit-tap-highlight-color:transparent; }
+  button,input,select,textarea{ font:inherit; color:inherit; }
+  a{ color:var(--orange2); }
+  .wrap{ max-width:980px; margin:0 auto; padding:22px 16px 80px; }
+  h1{ font-size:28px; font-weight:800; letter-spacing:-.3px; } h1 span{ color:var(--orange); }
+  .sub{ color:var(--gris); margin:4px 0 16px; font-size:14px; }
+  .chips{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+  .chip{ display:inline-flex; align-items:center; gap:7px; border:1px solid var(--g3); border-radius:20px; padding:6px 12px; font-size:13px; color:var(--neutro); background:var(--g1); }
+  .chip i{ width:8px; height:8px; border-radius:50%; background:var(--gris); }
+  .chip.ok i{ background:var(--ok); } .chip.mal i{ background:var(--orange); } .chip.warn i{ background:var(--warn); }
+  .sw{ display:inline-flex; align-items:center; gap:8px; cursor:pointer; user-select:none; }
+  .sw input{ appearance:none; width:38px; height:22px; border-radius:11px; background:var(--g3); position:relative; cursor:pointer; transition:background .15s; flex:0 0 auto; }
+  .sw input::after{ content:""; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#fff; transition:left .15s; }
+  .sw input:checked{ background:var(--orange); } .sw input:checked::after{ left:19px; }
+  .aviso{ border:1px solid #6b5520; background:#2a2416; color:#f3d488; border-radius:10px; padding:10px 14px; font-size:14px; margin-bottom:14px; }
+  .aviso.rojo{ border-color:#7a3a20; background:#2c1c15; color:var(--rojo); }
+  .tabs{ display:flex; gap:4px; border-bottom:1px solid var(--g3); margin-bottom:18px; overflow-x:auto; scrollbar-width:none; }
+  .tabs::-webkit-scrollbar{ display:none; }
+  .tabs button{ background:none; border:0; border-bottom:2px solid transparent; padding:10px 12px; color:var(--gris); cursor:pointer; white-space:nowrap; font-weight:600; font-size:14px; }
+  .tabs button.on{ color:var(--cream); border-bottom-color:var(--orange); }
+  .tabs .n{ background:var(--orange); color:#fff; border-radius:9px; padding:1px 6px; font-size:11px; margin-left:4px; }
+  .card{ background:var(--g1); border:1px solid var(--g2); border-radius:12px; padding:16px; margin-bottom:12px; }
+  .card h3{ font-size:16px; font-weight:700; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .card h3 small{ font-weight:500; color:var(--gris); font-size:12.5px; }
+  .tag{ font-size:11px; border-radius:10px; padding:2px 8px; border:1px solid var(--g3); color:var(--neutro); font-weight:600; }
+  .tag.on{ border-color:#3f5a35; color:var(--ok); } .tag.off{ color:var(--gris); }
+  .items{ list-style:none; margin:10px 0; }
+  .items li{ display:flex; gap:10px; align-items:flex-start; padding:7px 0; border-bottom:1px solid var(--g2); font-size:14.5px; }
+  .items li:last-child{ border-bottom:0; }
+  .items li.fuera{ color:var(--gris); text-decoration:line-through; }
+  .items li .tp{ font-size:11px; color:var(--gris); margin-left:auto; white-space:nowrap; }
+  .items input{ margin-top:4px; accent-color:var(--orange); width:16px; height:16px; flex:0 0 auto; }
+  textarea,input[type=text],input[type=email],input[type=tel],input[type=number],select{ width:100%; background:var(--ink); border:1px solid var(--g3); border-radius:8px; padding:9px 11px; }
+  textarea{ min-height:64px; resize:vertical; }
+  textarea:focus,input:focus,select:focus{ outline:none; border-color:var(--orange); }
+  .fila{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+  .btn{ border:1px solid var(--g3); background:var(--g2); border-radius:9px; padding:9px 14px; cursor:pointer; font-weight:600; font-size:14px; white-space:nowrap; text-decoration:none; color:var(--cream); display:inline-block; }
+  .btn:hover{ border-color:var(--gris); }
+  .btn.pri{ background:var(--orange); border-color:var(--orange); color:#fff; }
+  .btn:disabled{ opacity:.5; cursor:default; }
+  .btn.mini{ padding:6px 10px; font-size:13px; }
+  .gris{ color:var(--gris); font-size:13px; }
+  .msg{ font-size:13.5px; margin-top:8px; min-height:18px; }
+  .msg.ok{ color:var(--ok); } .msg.mal{ color:var(--rojo); }
+  .vacio{ color:var(--gris); text-align:center; padding:28px 10px; }
+  .tabla{ width:100%; border-collapse:collapse; font-size:14px; }
+  .tabla td,.tabla th{ text-align:left; padding:9px 8px; border-bottom:1px solid var(--g2); vertical-align:top; }
+  .tabla th{ color:var(--gris); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.5px; }
+  .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .grid3{ display:grid; grid-template-columns:1.2fr 1.2fr 1fr; gap:10px; }
+  label.campo{ display:block; font-size:12.5px; color:var(--gris); }
+  label.campo>input,label.campo>textarea,label.campo>select{ margin-top:4px; color:var(--cream); }
+  .checks{ display:flex; flex-wrap:wrap; gap:14px; font-size:14px; margin-top:10px; }
+  .checks label{ display:inline-flex; gap:6px; align-items:center; cursor:pointer; }
+  .checks input{ accent-color:var(--orange); width:16px; height:16px; }
+  .wa-txt{ white-space:pre-line; background:var(--ink); border:1px solid var(--g2); border-radius:8px; padding:10px; font-size:13.5px; margin:8px 0; color:var(--neutro); }
+  .resalta{ box-shadow:0 0 0 2px var(--orange); }
+  .wrap{ padding-bottom:110px; }
+  .guardar{ position:sticky; bottom:12px; display:flex; justify-content:flex-end; gap:10px; align-items:center; margin-top:14px; }
+  .guardar .gris{ background:var(--g1); padding:6px 10px; border-radius:8px; }
+  .hist li{ display:block; }
+  .hist .cab{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .hist .det{ color:var(--gris); font-size:13px; margin-top:3px; white-space:pre-line; }
+  #cfgNube{ max-width:460px; }
+  @media (max-width:700px){
+    h1{ font-size:24px; } .grid2,.grid3{ grid-template-columns:1fr; }
+    .tabla thead{ display:none; } .tabla tr{ display:block; border-bottom:1px solid var(--g2); padding:6px 0; } .tabla td{ display:block; border:0; padding:3px 0; }
+  }
+  /* login */
+  @keyframes avSpin180{0%{transform:rotate(0deg) scale(1)}72%{transform:rotate(168deg) scale(1.06)}88%{transform:rotate(186deg) scale(.99)}100%{transform:rotate(180deg) scale(1)}}
+  @keyframes avKnock{0%,100%{transform:translateX(0)}8%{transform:translateX(-9px)}16%{transform:translateX(8px)}26%{transform:translateX(-6px)}34%{transform:translateX(5px)}46%{transform:translateX(-3px)}56%{transform:translateX(2px)}70%{transform:translateX(-1px)}}
+  @keyframes avFade{to{opacity:0;transform:scale(.94)}} @keyframes avBye{to{opacity:0}}
+  .av-spin{animation:avSpin180 .85s cubic-bezier(.22,.9,.25,1) forwards} .av-knock{animation:avKnock .5s cubic-bezier(.36,.07,.19,.97) both}
+  .av-out{animation:avFade .45s ease .5s forwards} .av-bye{animation:avBye .4s ease forwards}
+  #avLogin input:focus{outline:none;border-color:#FC4C02;box-shadow:0 0 0 2px rgba(252,76,2,.25)}
+</style>
+</head>
+<body>
+<div id="avLogin" style="position:fixed;inset:0;z-index:99999;background:#111311;display:flex;align-items:center;justify-content:center;font-family:'Outfit',system-ui,sans-serif">
+  <div style="text-align:center;max-width:340px;padding:30px">
+    <div id="avIso" style="display:inline-block;margin-bottom:18px;transform-origin:50% 50%">
+      <svg width="72" height="72" viewBox="0 0 1440 1440" style="display:block"><polygon points="879.25,508.02 523.94,508.02 702.32,950.7 752.32,822.23 855.82,822.23 740.88,1107.51 666.62,1107.51 384.85,420.07 488.57,420.26 914.32,420.26 949.4,332.49 1055.15,332.53 983.44,509.36 879.25,508.02" fill="#FC4C02"/></svg>
+    </div>
+    <div style="color:#EEEEEC;font-size:22px;font-weight:700;letter-spacing:1px;margin-bottom:4px">MENSAJERÍA <span style="color:#FC4C02">AVERARQ</span></div>
+    <div style="color:#8a8a86;font-size:12px;margin-bottom:24px">Acceso privado · herramienta interna de la oficina</div>
+    <div id="avBox">
+      <input type="password" id="avPass" placeholder="Contraseña" autocomplete="off" style="width:100%;padding:12px 14px;border-radius:8px;border:1px solid #333;background:#1a1c1a;color:#EEEEEC;font-size:15px;box-sizing:border-box;margin-bottom:10px">
+      <button id="avEnter" style="width:100%;padding:12px;border-radius:8px;border:none;background:#FC4C02;color:#fff;font-size:15px;font-weight:600;cursor:pointer">Entrar</button>
+    </div>
+    <div id="avErr" style="color:#e8916b;font-size:12px;margin-top:10px;height:16px"></div>
+    <div id="avOk" style="color:#7fb069;font-size:13px;margin-top:2px;height:16px;opacity:0;transition:opacity .3s"></div>
+  </div>
+</div>
+<script>
+(function(){
+  var HASH="7417467164c62896c28ccce1a58507721783161d66102679c6f3335fda8f3690";
+  async function sha256(s){ var buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)); return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join(""); }
+  if(sessionStorage.getItem("av_ok")==="1"){ var e=document.getElementById("avLogin"); if(e)e.remove(); return; }
+  async function tryPass(){
+    var inp=document.getElementById("avPass"), hh=await sha256(inp.value);
+    var iso=document.getElementById("avIso"), box=document.getElementById("avBox"), err=document.getElementById("avErr"), ok=document.getElementById("avOk");
+    if(hh===HASH){
+      sessionStorage.setItem("av_ok","1"); err.textContent=""; inp.disabled=true; iso.classList.add("av-spin"); box.classList.add("av-out");
+      setTimeout(function(){ ok.textContent="Acceso concedido"; ok.style.opacity="1"; },700);
+      setTimeout(function(){ var lg=document.getElementById("avLogin"); if(lg){ lg.classList.add("av-bye"); setTimeout(function(){ lg.remove(); },380); } },1250);
+    }else{
+      iso.classList.remove("av-knock"); box.classList.remove("av-knock"); void iso.offsetWidth; iso.classList.add("av-knock"); box.classList.add("av-knock");
+      err.textContent="Contraseña incorrecta"; inp.value=""; if(navigator.vibrate)navigator.vibrate([40,60,40]);
+    }
+  }
+  document.addEventListener("DOMContentLoaded",function(){
+    var btn=document.getElementById("avEnter"), inp=document.getElementById("avPass");
+    if(btn)btn.onclick=tryPass; if(inp){ inp.addEventListener("keydown",function(e){ if(e.key==="Enter")tryPass(); }); inp.focus(); }
+  });
+})();
+</script>
+
+<!-- ===== BARRA COMÚN AVERARQ (misma en ORGANIZADOR y GESTOR) · 2026-12-08 (v2: también en /boletas · v3 2026-12-16: Mensajes) =====
+     Une las dos herramientas: saltar de una a otra sin volver a escribir la clave,
+     estado de la nube, aviso de respaldo y boletas pendientes. Lee la misma
+     configuración de nube que ya usan ambas (localStorage averarq_doc_config). -->
+<style>
+#avbar{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:14px;height:38px;padding:0 14px;
+  background:#0b0c0b;border-bottom:1px solid #2a2d29;font:500 12.5px/1 'Outfit','Segoe UI',system-ui,sans-serif;color:#cfcdc6;flex:0 0 auto;
+  box-sizing:border-box;width:100%;min-width:0}
+#avbar *{box-sizing:border-box}
+#avbar .avb-marca{display:flex;align-items:center;gap:7px;color:#eeeeec;text-decoration:none;font-weight:700;letter-spacing:1.5px;font-size:12px;flex:0 0 auto}
+#avbar .avb-marca svg{width:17px;height:17px;display:block}
+#avbar .avb-marca b{color:#fc4c02;font-weight:700}
+#avbar nav{display:flex;align-items:stretch;height:100%;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none}
+#avbar nav::-webkit-scrollbar{display:none}
+#avbar nav a{display:flex;align-items:center;gap:6px;padding:0 11px;color:#9aa094;text-decoration:none;border-bottom:2px solid transparent;white-space:nowrap;transition:color .15s,border-color .15s}
+#avbar nav a:hover{color:#eeeeec}
+#avbar nav a.activa{color:#eeeeec;border-bottom-color:#fc4c02;cursor:default;font-weight:600}
+#avbar .avb-c{display:none}
+#avbar .avb-num{background:#fc4c02;color:#fff;border-radius:9px;padding:2px 6px;font-size:10.5px;font-weight:700;line-height:1}
+#avbar .avb-esp{flex:1 1 auto}
+#avbar .avb-nube{display:flex;align-items:center;gap:6px;color:#9aa094;white-space:nowrap;flex:0 0 auto}
+#avbar .avb-dot{width:8px;height:8px;border-radius:50%;background:#55594f}
+#avbar .avb-dot.ok{background:#7fb069}
+#avbar .avb-dot.err{background:#ff6d33}
+#avbar .avb-resp{position:relative;flex:0 0 auto}
+#avbar .avb-resp>button{font:inherit;font-size:12px;cursor:pointer;border-radius:14px;padding:5px 11px;background:transparent;white-space:nowrap;
+  border:1px solid #3a3d37;color:#9aa094}
+#avbar .avb-resp>button.ok{border-color:#3f5a35;color:#7fb069}
+#avbar .avb-resp>button.warn{border-color:#6b5520;color:#e8b12c}
+#avbar .avb-resp>button.mal{border-color:#fc4c02;color:#ff6d33;font-weight:600}
+#avbar .avb-corto{display:none}
+#avbar .avb-resp>button.urg{background:#fc4c02;border-color:#fc4c02;color:#fff;font-weight:600}
+#avbar .avb-pop{display:none;position:absolute;right:0;top:calc(100% + 8px);width:290px;background:#191c19;border:1px solid #2e332c;border-radius:10px;
+  padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);color:#e8e6df;font-size:12.5px;line-height:1.5;z-index:70;white-space:normal}
+#avbar .avb-pop.abierto{display:block}
+#avbar .avb-pop b{color:#fff}
+#avbar .avb-pop code{display:block;margin:8px 0;background:#0b0c0b;border:1px solid #2a2d29;border-radius:6px;padding:7px 9px;font:11.5px/1.4 'Courier New',monospace;color:#cfcdc6;white-space:pre-wrap}
+#avbar .avb-pop .avb-acc{display:flex;gap:8px;margin-top:10px}
+#avbar .avb-pop .avb-acc button{flex:1;font:inherit;font-size:12px;padding:7px;border-radius:7px;cursor:pointer;border:1px solid #3a3d37;background:#20241f;color:#e8e6df}
+#avbar .avb-pop .avb-acc button.pri{background:#fc4c02;border-color:#fc4c02;color:#fff;font-weight:600}
+/* el aviso de respaldo propio de cada app pasa a la barra */
+body.con-avbar #avisoResp{display:none!important}
+body.con-avbar>header{top:38px}
+@media (max-width:760px){
+  #avbar{gap:8px;padding:0 10px}
+  #avbar .avb-marca span,#avbar .avb-nube span,#avbar .avb-hub{display:none!important}
+  #avbar nav a{padding:0 8px}
+  #avbar .avb-l{display:none} #avbar .avb-c{display:inline}
+  #avbar .avb-resp>button{padding:4px 9px;font-size:11.5px}
+  #avbar .avb-resp .avb-largo{display:none}
+  #avbar .avb-resp .avb-corto{display:inline}
+}
+</style>
+<div id="avbar" data-app="mensajeria">
+  <a class="avb-marca" data-dest="av/" title="Hub Averarq">
+    <svg viewBox="370 320 700 800" aria-hidden="true"><polygon fill="#fc4c02" points="879.25 931.98 523.94 931.98 702.32 489.3 752.32 617.77 855.82 617.77 740.88 332.49 666.62 332.49 384.85 1019.93 488.57 1019.74 914.32 1019.74 949.4 1107.51 1055.15 1107.47 983.44 930.64 879.25 931.98"/></svg>
+    <span>AVER<b>ARQ</b></span>
+  </a>
+  <nav>
+    <a data-app-link="organizador" data-dest="organizador/" title="Captación, proyectos y pagos"><span class="avb-l">Organizador</span><span class="avb-c">Org.</span></a>
+    <a data-app-link="gestor" data-dest="gestor/" title="Cubicación, presupuesto y obra">Gestor</a>
+    <a data-app-link="boletas" data-dest="boletas/" title="Fotos de boletas">Boletas<span class="avb-num" id="avbBol" hidden></span></a>
+    <a data-app-link="mensajeria" data-dest="mensajeria/" title="Avisos automáticos a clientes">Mensajes</a>
+    <a class="avb-hub" data-dest="av/" title="Todas las herramientas">Hub</a>
+  </nav>
+  <div class="avb-esp"></div>
+  <div class="avb-nube" id="avbNube" title="Sin nube configurada"><i class="avb-dot" id="avbDot"></i><span id="avbNubeTxt">Sin nube</span></div>
+  <div class="avb-resp">
+    <button id="avbResp" type="button" hidden></button>
+    <div class="avb-pop" id="avbPop"></div>
+  </div>
+</div>
+<script>
+(function(){
+  "use strict";
+  var bar=document.getElementById("avbar"); if(!bar)return;
+  var APP=bar.getAttribute("data-app");
+  document.body.classList.add("con-avbar");
+  // Enlaces: en averarq.cl van dentro del mismo sitio (no se vuelve a pedir la clave);
+  // abierto desde el computador o desde el Worker, van a averarq.cl.
+  var enSitio=/(^|\.)averarq\.cl$/.test(location.hostname);
+  var base=enSitio?"/":"https://averarq.cl/";
+  bar.querySelectorAll("[data-dest]").forEach(function(a){ a.href=base+a.getAttribute("data-dest"); });
+  bar.querySelectorAll("[data-app-link]").forEach(function(a){
+    if(a.getAttribute("data-app-link")===APP){ a.classList.add("activa"); a.removeAttribute("href"); a.setAttribute("aria-current","page"); }
+  });
+  // en pantallas angostas la barra se desplaza: que la pestaña actual quede a la vista
+  var act=bar.querySelector("nav a.activa"), nav=bar.querySelector("nav");
+  if(act&&nav&&nav.scrollWidth>nav.clientWidth)nav.scrollLeft=Math.max(0,act.offsetLeft-nav.clientWidth/2+act.offsetWidth/2);
+
+  var $=function(id){return document.getElementById(id);};
+  function cfg(){
+    var ks=["averarq_doc_config","averarq_mg_config"];
+    for(var i=0;i<ks.length;i++){ try{var c=JSON.parse(localStorage.getItem(ks[i])||"null"); if(c&&c.url&&c.token)return c;}catch(e){} }
+    return null;
+  }
+  function pedir(c,ruta){
+    return fetch(c.url.replace(/\/$/,"")+ruta,{headers:{Authorization:"Bearer "+c.token}}).then(function(r){
+      if(r.status===401)throw {token:true};
+      if(!r.ok)throw new Error("HTTP "+r.status);
+      return r.json();
+    });
+  }
+  function nube(cls,txt,tit){ $("avbDot").className="avb-dot "+cls; $("avbNubeTxt").textContent=txt; $("avbNube").title=tit||txt; }
+
+  var registro=null, POSP="averarq_respaldo_pospuesto";
+  function dias(){
+    if(!registro||!registro.fecha)return null;
+    var d=new Date(registro.fecha); if(isNaN(d))return null;
+    return Math.floor((Date.now()-d.getTime())/86400000);
+  }
+  function txtDias(n){ return n===null?"sin respaldo":(n===0?"hoy":(n===1?"hace 1 día":"hace "+n+" días")); }
+  function pintarResp(){
+    var b=$("avbResp"), n=dias();
+    b.hidden=false;
+    var hoy=new Date().toISOString().slice(0,10), posp="";
+    try{posp=localStorage.getItem(POSP)||"";}catch(e){}
+    var toca=(n===null||n>=7)&&posp!==hoy;
+    b.className=n===null||n>=14?(posp===hoy?"mal":"urg"):(n>=7?(posp===hoy?"warn":"mal"):(n>=5?"warn":"ok"));
+    b.innerHTML=(toca?"⚠ ":"")+'<span class="avb-largo">Respaldo · '+txtDias(n)+'</span><span class="avb-corto">Resp. '+(n===null?"—":(n===0?"hoy":n+" d"))+'</span>';
+    b.title=n===null?"No hay respaldos registrados":"Último respaldo: "+new Date(registro.fecha).toLocaleString("es-CL")+(registro.equipo?" · "+registro.equipo:"");
+  }
+  function abrirPop(){
+    var p=$("avbPop"), n=dias();
+    if(p.classList.contains("abierto")){p.classList.remove("abierto");return;}
+    var cuando=n===null?"Todavía no hay ningún respaldo registrado.":
+      "Último respaldo: <b>"+txtDias(n)+"</b> ("+new Date(registro.fecha).toLocaleDateString("es-CL")+")."+
+      (registro.documentos?"<br>"+registro.documentos+" documentos guardados.":"");
+    p.innerHTML=cuando+
+      "<br><br>La nube no guarda versiones: si algo se borra ahí, se pierde. Conviene respaldar una vez por semana."+
+      "<br><br>Pídeselo a Claude con <b>«respalda»</b>, o en el computador de la oficina:"+
+      "<code>cd 0.AV\\averarq-backend\nnode respaldar.mjs</code>"+
+      '<div class="avb-acc">'+((n===null||n>=7)?'<button type="button" data-acc="posp">Recordar mañana</button>':"")+
+      '<button type="button" class="pri" data-acc="cerrar">Entendido</button></div>';
+    p.classList.add("abierto");
+  }
+  $("avbResp").addEventListener("click",function(e){e.stopPropagation();abrirPop();});
+  $("avbPop").addEventListener("click",function(e){
+    e.stopPropagation();
+    var a=e.target.getAttribute&&e.target.getAttribute("data-acc"); if(!a)return;
+    if(a==="posp"){ try{localStorage.setItem(POSP,new Date().toISOString().slice(0,10));}catch(_){ } pintarResp(); }
+    $("avbPop").classList.remove("abierto");
+  });
+  document.addEventListener("click",function(){ var p=$("avbPop"); if(p)p.classList.remove("abierto"); });
+
+  function pintarBoletas(d){
+    var el=$("avbBol");
+    var asignar=(d&&d.boletas||[]).length, pl=d&&d.porLeer, leer=typeof pl==="number"?pl:(pl||[]).length, total=asignar+leer;
+    el.hidden=!total; el.textContent=total;
+    el.parentNode.title=total?(asignar?asignar+" por asignar en el GESTOR":"")+(asignar&&leer?" · ":"")+(leer?leer+" foto(s) por leer":""):"Fotos de boletas";
+  }
+
+  function refrescar(){
+    var c=cfg();
+    if(!c){ nube("","Sin nube","Esta copia trabaja solo en este navegador"); $("avbResp").hidden=true; pintarBoletas(null); return; }
+    var bol=pedir(c,"/api/boletas").then(function(d){pintarBoletas(d);return true;}).catch(function(){return false;});
+    pedir(c,"/api/respaldo/registro").then(function(d){
+      nube("ok","Nube","Conectado a la nube");
+      registro=(d&&d.registro)||null; pintarResp();
+    }).catch(function(e){
+      $("avbResp").hidden=true;
+      // en el celular puede estar guardada la llave que abre solo las boletas:
+      // la nube está bien, simplemente esa llave no ve los respaldos
+      bol.then(function(okBol){
+        if(okBol)nube("ok","Nube","Conectado a la nube (llave de boletas)");
+        else if(e&&e.token)nube("err","Clave de nube","El token guardado no es válido");
+        else nube("err","Sin conexión","No se pudo llegar a la nube");
+      });
+    });
+  }
+  refrescar();
+  setInterval(refrescar,5*60*1000);
+  document.addEventListener("visibilitychange",function(){ if(!document.hidden)refrescar(); });
+  window.avbarRefrescar=refrescar;
+})();
+</script>
+<!-- ===== /BARRA COMÚN ===== -->
+
+<div class="wrap">
+  <h1>Mensaje<span>ría</span></h1>
+  <p class="sub">Avisos a tus clientes: novedades del proyecto a las <b id="horaTxt">20:00</b>, recordatorio de cuotas y envíos a pedido.</p>
+
+  <div id="cfgNube" class="card" hidden>
+    <h3>Conectar la nube</h3>
+    <p class="gris" style="margin:6px 0 10px">En este navegador falta la conexión. Usa la misma dirección y token del ORGANIZADOR.</p>
+    <label class="campo">Dirección del Worker<input type="text" id="nubeUrl" placeholder="https://averarq-backend.….workers.dev"></label>
+    <label class="campo" style="margin-top:8px">Token<input type="text" id="nubeTok" autocomplete="off"></label>
+    <div class="fila"><button class="btn pri" id="nubeOk">Conectar</button></div>
+  </div>
+
+  <div id="app" hidden>
+    <div class="chips">
+      <span class="chip" id="chCorreo"><i></i><span>Correo</span></span>
+      <label class="chip sw" title="Mientras esté activo, TODO llega a tu correo y nada al cliente"><input type="checkbox" id="swPrueba"><span>Modo prueba</span></label>
+      <label class="chip sw" title="Interruptor general de los envíos automáticos"><input type="checkbox" id="swActivo"><span>Envíos automáticos</span></label>
+      <span class="chip" id="chUltima"><i></i><span>Última revisión: —</span></span>
+    </div>
+    <div id="avisos"></div>
+
+    <div class="tabs" id="tabs">
+      <button data-t="hoy" class="on">Hoy <span class="n" id="nHoy" hidden></span></button>
+      <button data-t="proximos">Próximos <span class="n" id="nProx" hidden></span></button>
+      <button data-t="whatsapp">WhatsApp <span class="n" id="nWa" hidden></span></button>
+      <button data-t="proyectos">Clientes</button>
+      <button data-t="plantillas">Textos y ajustes</button>
+      <button data-t="historial">Historial</button>
+    </div>
+
+    <section data-s="hoy">
+      <p class="gris" style="margin-bottom:12px">Lo que cambió hoy en lo que cada cliente ve en su seguimiento. Sale en <b>un solo correo por proyecto</b> a las <b class="horaTxt">20:00</b>. Desmarca lo que no quieras avisar.</p>
+      <div id="hoyLista"></div>
+      <div class="card">
+        <h3>✉ Enviar un mensaje ahora</h3>
+        <p class="gris" style="margin:4px 0 10px">Para avisar algo que conversaste con el cliente (una fecha, un acuerdo). Si el proyecto tiene novedades pendientes, van en el mismo correo.</p>
+        <div class="grid2"><select id="libreProy"></select><span></span></div>
+        <textarea id="libreTxt" style="margin-top:8px" placeholder="Ej.: Conversamos por teléfono: la cuota de enero queda para el 30. Ya está actualizada en tu seguimiento."></textarea>
+        <div class="fila"><button class="btn pri" id="libreBtn">Enviar ahora</button><span class="msg" id="libreMsg"></span></div>
+      </div>
+    </section>
+
+    <section data-s="proximos" hidden>
+      <p class="gris" style="margin-bottom:12px">Recordatorios de cuota de los próximos 7 días (se envían <b id="diasTxt">2</b> días antes del vencimiento, a las <b class="horaTxt">20:00</b>).</p>
+      <div class="card" style="padding:6px 16px"><table class="tabla"><thead><tr><th>Sale</th><th>Proyecto</th><th>Cuota</th><th>Por</th><th></th></tr></thead><tbody id="proxBody"></tbody></table></div>
+      <h3 style="margin:20px 0 8px;font-size:16px">Cuotas vencidas sin pago registrado <small class="gris">(aviso solo para ti)</small></h3>
+      <div class="card" style="padding:6px 16px"><table class="tabla"><tbody id="vencBody"></tbody></table></div>
+    </section>
+
+    <section data-s="whatsapp" hidden>
+      <p class="gris" style="margin-bottom:12px">Mensajes listos para enviar con tu WhatsApp. Tocas <b>Abrir WhatsApp</b>, revisas y envías; después marcas <b>✓ Enviado</b>.</p>
+      <div id="waLista"></div>
+    </section>
+
+    <section data-s="proyectos" hidden>
+      <p class="gris" style="margin-bottom:12px">Por cada proyecto: si recibe avisos automáticos, a qué correo y WhatsApp, y qué tipo de novedades.</p>
+      <div id="proyLista"></div>
+    </section>
+
+    <section data-s="plantillas" hidden>
+      <div class="card">
+        <h3>Ajustes</h3>
+        <div class="grid3" style="margin-top:10px">
+          <label class="campo">Hora del resumen<select id="cfHora"></select></label>
+          <label class="campo">Recordatorio de cuota (días antes)<input type="number" id="cfDias" min="0" max="15"></label>
+          <label class="campo">Correo para pruebas y avisos internos<input type="email" id="cfPrueba"></label>
+        </div>
+        <div class="grid2" style="margin-top:10px">
+          <label class="campo">Copia oculta de cada correo al cliente<input type="email" id="cfCopia"></label>
+          <label class="campo">Remitente<input type="text" id="cfRemitente"></label>
+        </div>
+        <div class="fila"><button class="btn" id="btnProbar">Enviar correo de prueba</button><button class="btn" id="btnCorrer" title="Hace ahora la revisión de las 20:00 (respeta el modo prueba)">Hacer la revisión ahora</button><span class="msg" id="ajMsg"></span></div>
+      </div>
+      <div class="card">
+        <h3>Textos de los correos</h3>
+        <p class="gris" style="margin:4px 0 10px">Puedes usar: <b>{cliente}</b> <b>{proyecto}</b> <b>{n}</b> (número de novedades) · en el recordatorio: <b>{cuota}</b> <b>{fecha}</b> <b>{monto}</b>.</p>
+        <div id="plantillasCampos"></div>
+      </div>
+    </section>
+
+    <section data-s="historial" hidden>
+      <ul class="items hist" id="histLista"></ul>
+    </section>
+
+    <div class="guardar" id="barGuardar" hidden><span class="gris" id="guardarTxt">Hay cambios sin guardar</span><button class="btn pri" id="btnGuardar">Guardar cambios</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
+  const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const CLP=n=>"$"+Math.round(Number(n)||0).toLocaleString("es-CL");
+  const ddmm=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s||""));return m?`${m[3]}-${m[2]}-${m[1]}`:String(s||"");};
+  const cuando=iso=>{try{return new Date(iso).toLocaleString("es-CL",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});}catch(e){return iso;}};
+  const TIPOS={pagos:"Pagos y cuotas",documentos:"Documentos",hitos:"Fechas, estado y expediente",obra:"Avance de obra"};
+  const PLANT=[["saludo","Saludo"],["novedadesAsunto","Asunto del resumen"],["novedadesIntro","Introducción del resumen"],["recordatorioAsunto","Asunto del recordatorio"],["recordatorioTexto","Texto del recordatorio"],["cierre","Cierre"],["firma","Firma"]];
+
+  let nube=null, D=null, cfg=null, sucio=false;
+  const params=new URLSearchParams(location.search), FOCO=params.get("p");
+  function leerNube(){ for(const k of ["averarq_doc_config"]){ try{const c=JSON.parse(localStorage.getItem(k)||"null"); if(c&&c.url&&c.token)return c;}catch(e){} } return null; }
+  async function api(ruta,op){
+    op=op||{}; const h={Authorization:"Bearer "+nube.token}; if(op.body)h["Content-Type"]="application/json";
+    const r=await fetch(nube.url.replace(/\/$/,"")+"/api/mensajes"+(ruta||""),{method:op.method||"GET",headers:h,body:op.body?JSON.stringify(op.body):undefined});
+    const j=await r.json().catch(()=>({}));
+    if(r.status===401)throw new Error("El token guardado no abre la nube.");
+    if(r.status===404&&!ruta)throw new Error("El Worker todavía no tiene la mensajería: falta publicar (PUBLICAR.bat).");
+    if(!r.ok)throw new Error(j.error||("HTTP "+r.status));
+    return j;
+  }
+  function marcarSucio(){ sucio=true; $("#barGuardar").hidden=false; $("#guardarTxt").textContent="Hay cambios sin guardar"; }
+  window.addEventListener("beforeunload",e=>{ if(sucio){ e.preventDefault(); e.returnValue=""; } });
+
+  // ---------- pestañas ----------
+  function irA(t){ $$("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t)); $$("section[data-s]").forEach(s=>s.hidden=s.dataset.s!==t); if(t==="historial")cargarHist(); if(t==="whatsapp")cargarWa(); }
+  $("#tabs").addEventListener("click",e=>{ const b=e.target.closest("button"); if(b)irA(b.dataset.t); });
+
+  // ---------- carga ----------
+  async function cargar(){
+    try{ D=await api(""); }catch(e){ $("#app").hidden=false; $("#avisos").innerHTML=`<div class="aviso rojo">${esc(e.message)}</div>`; return; }
+    cfg=D.cfg; $("#app").hidden=false; pintarEstado(); pintarProyectos(); pintarAjustes();
+    await Promise.all([cargarPrevia(), cargarWa()]);
+    if(FOCO){
+      const tiene=D.proyectos.find(p=>p.id===FOCO), pc=cfg.proyectos[FOCO]||{};
+      if(tiene && !(pc.email||pc.tel)){ irA("proyectos"); setTimeout(()=>resaltar("#pc-"+FOCO),60); }
+      else if(tiene){ $("#libreProy").value=FOCO; const c=document.getElementById("hoy-"+FOCO); setTimeout(()=>resaltar(c?"#hoy-"+FOCO:"#libreTxt"),60); }
+    }
+  }
+  function resaltar(sel){ const el=$(sel); if(!el)return; el.scrollIntoView({behavior:"smooth",block:"center"}); el.classList.add("resalta"); setTimeout(()=>el.classList.remove("resalta"),2500); }
+  function pintarEstado(){
+    const c=$("#chCorreo"); c.className="chip "+(D.correoListo?"ok":"mal");
+    c.querySelector("span").textContent=D.correoListo?"Correo listo":"Correo sin configurar"; c.title=D.correoListo?"El Worker tiene la llave de Resend":"Falta la llave RESEND_API_KEY en el Worker";
+    $("#swPrueba").checked=cfg.modoPrueba; $("#swActivo").checked=cfg.activo;
+    const u=D.ultima; $("#chUltima").className="chip "+(u&&u.errores&&u.errores.length?"mal":(u?"ok":""));
+    $("#chUltima").querySelector("span").textContent=u?`Última revisión: ${cuando(u.fecha)} · ${u.novedades} resumen${u.novedades===1?"":"es"} · ${u.recordatorios} recordatorio${u.recordatorios===1?"":"s"}`:"Aún no hay revisiones";
+    const hh=String(cfg.hora).padStart(2,"0")+":00"; $("#horaTxt").textContent=hh; $$(".horaTxt").forEach(x=>x.textContent=hh); $("#diasTxt").textContent=cfg.diasAntes;
+    const av=[];
+    if(!D.correoListo)av.push(`<div class="aviso rojo">El correo todavía no está configurado: falta crear la cuenta de envío (Resend) y guardar su llave en el Worker. Mientras tanto todo queda en pantalla y nada sale.</div>`);
+    if(cfg.modoPrueba)av.push(`<div class="aviso">🧪 <b>Modo prueba activo:</b> todos los correos llegan a <b>${esc(cfg.correoPrueba)}</b> con el destinatario real en el asunto. Ningún cliente recibe nada.</div>`);
+    if(!cfg.activo)av.push(`<div class="aviso">⏸ Envíos automáticos en pausa: no sale nada solo. Igual puedes enviar a mano.</div>`);
+    $("#avisos").innerHTML=av.join("");
+    if(u&&u.errores&&u.errores.length)$("#avisos").insertAdjacentHTML("beforeend",`<div class="aviso rojo">En la última revisión hubo problemas:<br>${u.errores.map(esc).join("<br>")}</div>`);
+  }
+  async function guardarCfg(silencio){
+    try{ const j=await api("/config",{method:"PUT",body:{cfg}}); cfg=j.cfg; D.cfg=cfg; sucio=false; $("#guardarTxt").textContent="Guardado ✓"; setTimeout(()=>{ if(!sucio)$("#barGuardar").hidden=true; },1400); pintarEstado(); if(!silencio)await cargarPrevia(); return true; }
+    catch(e){ $("#barGuardar").hidden=false; $("#guardarTxt").textContent="No se pudo guardar: "+e.message; return false; }
+  }
+  $("#btnGuardar").onclick=()=>guardarCfg();
+  $("#swPrueba").onchange=async e=>{
+    if(!e.target.checked&&!confirm("Vas a desactivar el modo prueba: desde ahora los correos llegan a los clientes de verdad.\n\n¿Seguro?")){ e.target.checked=true; return; }
+    cfg.modoPrueba=e.target.checked; await guardarCfg(true);
+  };
+  $("#swActivo").onchange=async e=>{ cfg.activo=e.target.checked; await guardarCfg(true); };
+
+  // ---------- HOY ----------
+  async function cargarPrevia(){
+    let P; try{ P=await api("/previa"); }catch(e){ $("#hoyLista").innerHTML=`<div class="aviso rojo">${esc(e.message)}</div>`; return; }
+    const conItems=P.novedades.filter(n=>n.items.length);
+    const base=P.novedades.filter(n=>n.base);
+    $("#nHoy").hidden=!conItems.length; $("#nHoy").textContent=conItems.length;
+    let h="";
+    if(!conItems.length)h+=`<div class="card vacio">Sin novedades por ahora. Cuando subas un documento, cambies una fecha, registres un pago o muevas una cuota, aparecerá aquí.</div>`;
+    for(const n of conItems){
+      const pc=cfg.proyectos[n.proyId]||{}; const canal=[n.canales.correo?"correo":"",n.canales.whatsapp?"WhatsApp":""].filter(Boolean).join(" + ");
+      const estado=!cfg.activo?"automático en pausa":(!n.auto?"automático apagado en este proyecto":(!canal?"falta el correo del cliente":"sale a las "+String(cfg.hora).padStart(2,"0")+":00 por "+canal));
+      h+=`<div class="card" id="hoy-${esc(n.proyId)}"><h3>${esc(n.proyecto)} <span class="tag ${n.auto&&canal&&cfg.activo?"on":"off"}">${esc(estado)}</span></h3><ul class="items">`;
+      for(const it of n.items){
+        const fuera=it.omitido||it.apagado;
+        h+=`<li class="${fuera?"fuera":""}"><input type="checkbox" ${fuera?"":"checked"} ${it.apagado?"disabled title='Este tipo de aviso está apagado para este cliente'":""} data-omit="${esc(n.proyId)}" data-k="${esc(it.k)}"><span>${esc(it.txt)}</span><span class="tp">${esc(TIPOS[it.tipo]||it.tipo)}</span></li>`;
+      }
+      h+=`</ul><div class="fila"><button class="btn mini pri" data-enviar="${esc(n.proyId)}" ${canal?"":"disabled title='Falta el correo o WhatsApp del cliente'"}>Enviar ahora</button>${canal?"":`<button class="btn mini" data-ir="${esc(n.proyId)}">Agregar contacto</button>`}<span class="msg" id="m-${esc(n.proyId)}"></span></div></div>`;
+    }
+    if(base.length)h+=`<p class="gris" style="margin:8px 2px">${base.length} proyecto${base.length===1?"":"s"} todavía sin foto inicial: la primera revisión solo registra cómo están hoy; desde ahí se detectan los cambios.</p>`;
+    $("#hoyLista").innerHTML=h;
+    // próximos
+    $("#nProx").hidden=!P.proximos.length; $("#nProx").textContent=P.proximos.length;
+    $("#proxBody").innerHTML=P.proximos.length?P.proximos.map(x=>{
+      const canal=[x.canales.correo?"correo":"",x.canales.whatsapp?"WhatsApp":""].filter(Boolean).join(" + ");
+      return `<tr><td><b>${ddmm(x.envio)}</b><div class="gris">vence ${ddmm(x.vence)}</div></td><td>${esc(x.proyecto)}<div class="gris">${x.auto&&canal?"automático · "+canal:(canal?"automático apagado":"sin contacto")}</div></td><td>${esc(x.cuota)}</td><td>${CLP(x.monto)}</td><td><button class="btn mini" data-recordar="${esc(x.proyId)}" data-fecha="${esc(x.vence)}" ${canal?"":"disabled"}>Enviar ya</button></td></tr>`;
+    }).join(""):`<tr><td class="vacio" colspan="5">No hay cuotas que venzan en los próximos días.</td></tr>`;
+    $("#vencBody").innerHTML=P.vencidas.length?P.vencidas.map(x=>`<tr><td><b>${ddmm(x.fecha)}</b></td><td>${esc(x.proyecto)}</td><td>cuota ${esc(x.cuota)}</td><td>${CLP(x.monto)}</td></tr>`).join(""):`<tr><td class="vacio">Ninguna. Todo al día ✓</td></tr>`;
+  }
+  $("#hoyLista").addEventListener("change",async e=>{
+    const c=e.target; if(!c.dataset||!c.dataset.omit)return;
+    c.closest("li").classList.toggle("fuera",!c.checked);
+    try{ await api("/omitir",{method:"POST",body:{proyId:c.dataset.omit,k:c.dataset.k,omitir:!c.checked}}); }catch(err){ alert(err.message); }
+  });
+  $("#hoyLista").addEventListener("click",async e=>{
+    const b=e.target.closest("button"); if(!b)return;
+    if(b.dataset.ir){ irA("proyectos"); setTimeout(()=>resaltar("#pc-"+b.dataset.ir),60); return; }
+    if(b.dataset.enviar){
+      const id=b.dataset.enviar, msg=$("#m-"+id);
+      if(!confirm(cfg.modoPrueba?"Modo prueba: el correo te llega a ti. ¿Enviar?":"Se envía AHORA al cliente lo marcado. ¿Enviar?"))return;
+      b.disabled=true; msg.className="msg"; msg.textContent="Enviando…";
+      try{ const j=await api("/enviar",{method:"POST",body:{proyId:id}}); msg.className="msg ok"; msg.textContent=(j.prueba?"Enviado a tu correo (prueba) ✓":"Enviado al cliente ✓")+(j.res&&j.res.whatsapp?" · WhatsApp listo en la pestaña WhatsApp":""); setTimeout(cargarPrevia,1800); cargarWa(); }
+      catch(err){ msg.className="msg mal"; msg.textContent=err.message; b.disabled=false; }
+    }
+  });
+  $("#libreBtn").onclick=async()=>{
+    const id=$("#libreProy").value, txt=$("#libreTxt").value.trim(), m=$("#libreMsg");
+    if(!id){ m.className="msg mal"; m.textContent="Elige el proyecto."; return; }
+    if(!txt){ m.className="msg mal"; m.textContent="Escribe el mensaje."; return; }
+    if(!confirm(cfg.modoPrueba?"Modo prueba: el correo te llega a ti. ¿Enviar?":"Se envía AHORA al cliente. ¿Enviar?"))return;
+    $("#libreBtn").disabled=true; m.className="msg"; m.textContent="Enviando…";
+    try{ const j=await api("/enviar",{method:"POST",body:{proyId:id,nota:txt}}); m.className="msg ok"; m.textContent=(j.prueba?"Enviado a tu correo (prueba) ✓":"Enviado al cliente ✓")+(j.enviados?` · incluye ${j.enviados} novedad${j.enviados===1?"":"es"}`:""); $("#libreTxt").value=""; cargarPrevia(); cargarWa(); }
+    catch(err){ m.className="msg mal"; m.textContent=err.message; }
+    $("#libreBtn").disabled=false;
+  };
+  $("#proxBody").addEventListener("click",async e=>{
+    const b=e.target.closest("button[data-recordar]"); if(!b)return;
+    if(!confirm(cfg.modoPrueba?"Modo prueba: el recordatorio te llega a ti. ¿Enviar?":"Se envía AHORA el recordatorio al cliente. ¿Enviar?"))return;
+    b.disabled=true; const t=b.textContent; b.textContent="Enviando…";
+    try{ const j=await api("/recordar",{method:"POST",body:{proyId:b.dataset.recordar,fecha:b.dataset.fecha}}); b.textContent=j.prueba?"✓ a tu correo":"✓ enviado"; cargarWa(); }
+    catch(err){ alert(err.message); b.textContent=t; b.disabled=false; }
+  });
+
+  // ---------- WHATSAPP ----------
+  async function cargarWa(){
+    let j; try{ j=await api("/whatsapp"); }catch(e){ return; }
+    const L=j.cola||[]; $("#nWa").hidden=!L.length; $("#nWa").textContent=L.length;
+    $("#waLista").innerHTML=L.length?L.map(x=>{
+      const link=(x.prueba?"https://wa.me/":"https://wa.me/"+encodeURIComponent(x.tel))+"?text="+encodeURIComponent(x.texto);
+      return `<div class="card"><h3>${esc(x.proyecto)} <small>${esc(x.tipo)} · ${cuando(x.creado)}${x.prueba?" · <b style='color:var(--warn)'>prueba: elige tú el chat</b>":" · +"+esc(x.tel)}</small></h3><div class="wa-txt">${esc(x.texto)}</div>
+      <div class="fila"><a class="btn pri mini" href="${esc(link)}" target="_blank" rel="noopener">Abrir WhatsApp</a><button class="btn mini" data-wa-hecho="${esc(x.id)}">✓ Enviado</button><button class="btn mini" data-wa-borrar="${esc(x.id)}">Descartar</button></div></div>`;
+    }).join(""):`<div class="card vacio">No hay WhatsApp por enviar.</div>`;
+  }
+  $("#waLista").addEventListener("click",async e=>{
+    const b=e.target.closest("button"); if(!b)return;
+    try{
+      if(b.dataset.waHecho)await api("/whatsapp/"+b.dataset.waHecho+"/hecho",{method:"POST"});
+      if(b.dataset.waBorrar)await api("/whatsapp/"+b.dataset.waBorrar,{method:"DELETE"});
+      cargarWa();
+    }catch(err){ alert(err.message); }
+  });
+
+  // ---------- CLIENTES (configuración por proyecto) ----------
+  function pc(id){ return cfg.proyectos[id]||(cfg.proyectos[id]={auto:false,correo:true,whatsapp:false,recordatorios:true,email:"",tel:"",cliente:"",tipos:{pagos:true,documentos:true,hitos:true,obra:true}}); }
+  function pintarProyectos(){
+    const L=D.proyectos.slice().sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),"es"));
+    $("#libreProy").innerHTML=`<option value="">Elige el proyecto…</option>`+L.map(p=>`<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join("");
+    $("#proyLista").innerHTML=L.length?L.map(p=>{
+      const c=cfg.proyectos[p.id]||{tipos:{pagos:true,documentos:true,hitos:true,obra:true},correo:true,recordatorios:true};
+      return `<div class="card" id="pc-${esc(p.id)}" data-p="${esc(p.id)}">
+        <h3><label class="sw"><input type="checkbox" data-f="auto" ${c.auto?"checked":""}></label>${esc(p.nombre)} <small>${esc(p.estado||"")}${p.codigo?" · código "+esc(p.codigo):" · <b style='color:var(--warn)'>sin código de seguimiento</b>"}</small></h3>
+        <div class="grid3" style="margin-top:10px">
+          <label class="campo">Nombre para el saludo<input type="text" data-f="cliente" value="${esc(c.cliente||"")}" placeholder="Ej.: Familia Fuentes"></label>
+          <label class="campo">Correo del cliente<input type="email" data-f="email" value="${esc(c.email||"")}" placeholder="cliente@correo.cl"></label>
+          <label class="campo">WhatsApp<input type="tel" data-f="tel" value="${esc(c.tel||"")}" placeholder="9 1234 5678"></label>
+        </div>
+        <div class="checks"><span class="gris">Canales:</span>
+          <label><input type="checkbox" data-f="correo" ${c.correo!==false?"checked":""}>Correo</label>
+          <label><input type="checkbox" data-f="whatsapp" ${c.whatsapp?"checked":""}>WhatsApp</label>
+          <label><input type="checkbox" data-f="recordatorios" ${c.recordatorios!==false?"checked":""}>Recordatorio de cuotas</label>
+        </div>
+        <div class="checks"><span class="gris">Avisar:</span>${Object.keys(TIPOS).map(t=>`<label><input type="checkbox" data-t="${t}" ${!c.tipos||c.tipos[t]!==false?"checked":""}>${TIPOS[t]}</label>`).join("")}</div>
+      </div>`;
+    }).join(""):`<div class="card vacio">No hay proyectos en el ORGANIZADOR.</div>`;
+  }
+  $("#proyLista").addEventListener("input",e=>{
+    const card=e.target.closest("[data-p]"); if(!card)return; const c=pc(card.dataset.p), el=e.target;
+    if(el.dataset.f){ c[el.dataset.f]=el.type==="checkbox"?el.checked:el.value; }
+    else if(el.dataset.t){ c.tipos=c.tipos||{}; c.tipos[el.dataset.t]=el.checked; }
+    marcarSucio();
+  });
+
+  // ---------- AJUSTES Y TEXTOS ----------
+  function pintarAjustes(){
+    $("#cfHora").innerHTML=Array.from({length:24},(_,i)=>`<option value="${i}" ${i===cfg.hora?"selected":""}>${String(i).padStart(2,"0")}:00</option>`).join("");
+    $("#cfDias").value=cfg.diasAntes; $("#cfPrueba").value=cfg.correoPrueba; $("#cfCopia").value=cfg.copia; $("#cfRemitente").value=cfg.remitente;
+    $("#plantillasCampos").innerHTML=PLANT.map(([k,l])=>{
+      const v=cfg.plantillas[k]||""; const largo=k==="firma"||/Texto|Intro|cierre/i.test(k);
+      return `<label class="campo" style="margin-top:10px">${esc(l)}${largo?`<textarea data-pl="${k}" rows="${k==="firma"?3:2}">${esc(v)}</textarea>`:`<input type="text" data-pl="${k}" value="${esc(v)}">`}</label>`;
+    }).join("");
+  }
+  $("section[data-s=plantillas]").addEventListener("input",e=>{
+    const el=e.target;
+    if(el.dataset.pl)cfg.plantillas[el.dataset.pl]=el.value;
+    else if(el.id==="cfHora")cfg.hora=Number(el.value);
+    else if(el.id==="cfDias")cfg.diasAntes=Number(el.value)||0;
+    else if(el.id==="cfPrueba")cfg.correoPrueba=el.value.trim();
+    else if(el.id==="cfCopia")cfg.copia=el.value.trim();
+    else if(el.id==="cfRemitente")cfg.remitente=el.value.trim();
+    else return;
+    marcarSucio();
+  });
+  $("#btnProbar").onclick=async()=>{ const m=$("#ajMsg"); m.className="msg"; m.textContent="Enviando…"; try{ const j=await api("/probar",{method:"POST"}); m.className="msg ok"; m.textContent="Enviado a "+(j.destino||cfg.correoPrueba)+" ✓ Revisa también la carpeta de spam."; }catch(e){ m.className="msg mal"; m.textContent=e.message; } };
+  $("#btnCorrer").onclick=async()=>{
+    if(!confirm(cfg.modoPrueba?"Se hace ahora la revisión de las "+cfg.hora+":00 (modo prueba: todo te llega a ti). ¿Seguir?":"Se hace ahora la revisión: lo pendiente SALE A LOS CLIENTES. ¿Seguir?"))return;
+    const m=$("#ajMsg"); m.className="msg"; m.textContent="Revisando…";
+    try{ const j=await api("/correr",{method:"POST"}); m.className="msg ok"; m.textContent=`Listo: ${j.novedades} resumen(es), ${j.recordatorios} recordatorio(s)${j.baseNueva?`, ${j.baseNueva} proyecto(s) con foto inicial`:""}${j.errores&&j.errores.length?" · problemas: "+j.errores.join("; "):""}`; D=await api(""); cfg=D.cfg; pintarEstado(); cargarPrevia(); cargarWa(); }
+    catch(e){ m.className="msg mal"; m.textContent=e.message; }
+  };
+
+  // ---------- HISTORIAL ----------
+  async function cargarHist(){
+    const ul=$("#histLista"); ul.innerHTML=`<li class="vacio">Cargando…</li>`;
+    try{
+      const j=await api("/historial?n=100"); const L=j.historial||[];
+      ul.innerHTML=L.length?L.map(x=>`<li><div class="cab"><b>${cuando(x.fecha)}</b><span>${esc(x.proyecto)}</span><span class="tag">${esc(x.tipo)}</span><span class="tag">${esc(x.canal)}</span>${x.prueba?`<span class="tag" style="color:var(--warn)">prueba</span>`:""}${x.ok?`<span class="tag on">enviado</span>`:`<span class="tag" style="color:var(--rojo)">falló</span>`}</div>
+        <div class="det">${esc(x.para||"")} · ${esc(x.asunto||"")}${(x.lineas||[]).length?"\n• "+x.lineas.map(esc).join("\n• "):""}${x.nota?"\n"+esc(x.nota):""}${x.error?"\n⚠ "+esc(x.error):""}</div></li>`).join(""):`<li class="vacio">Todavía no se ha enviado nada.</li>`;
+    }catch(e){ ul.innerHTML=`<li class="aviso rojo">${esc(e.message)}</li>`; }
+  }
+
+  // ---------- inicio ----------
+  nube=leerNube();
+  if(!nube){ $("#cfgNube").hidden=false; }
+  else cargar();
+  $("#nubeOk").onclick=()=>{
+    const url=$("#nubeUrl").value.trim().replace(/\/$/,""), token=$("#nubeTok").value.trim(); if(!url||!token)return;
+    try{ localStorage.setItem("averarq_doc_config",JSON.stringify({url,token})); }catch(e){}
+    nube={url,token}; $("#cfgNube").hidden=true; cargar(); if(window.avbarRefrescar)window.avbarRefrescar();
+  };
+})();
+</script>
+</body>
+</html>

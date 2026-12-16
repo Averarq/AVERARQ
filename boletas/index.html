@@ -73,7 +73,7 @@
 </style>
 </head>
 <body>
-<!-- ===== BARRA COMÚN AVERARQ (misma en ORGANIZADOR y GESTOR) · 2026-12-08 (v2: también en /boletas) =====
+<!-- ===== BARRA COMÚN AVERARQ (misma en ORGANIZADOR y GESTOR) · 2026-12-08 (v2: también en /boletas · v3 2026-12-16: Mensajes) =====
      Une las dos herramientas: saltar de una a otra sin volver a escribir la clave,
      estado de la nube, aviso de respaldo y boletas pendientes. Lee la misma
      configuración de nube que ya usan ambas (localStorage averarq_doc_config). -->
@@ -90,6 +90,7 @@
 #avbar nav a{display:flex;align-items:center;gap:6px;padding:0 11px;color:#9aa094;text-decoration:none;border-bottom:2px solid transparent;white-space:nowrap;transition:color .15s,border-color .15s}
 #avbar nav a:hover{color:#eeeeec}
 #avbar nav a.activa{color:#eeeeec;border-bottom-color:#fc4c02;cursor:default;font-weight:600}
+#avbar .avb-c{display:none}
 #avbar .avb-num{background:#fc4c02;color:#fff;border-radius:9px;padding:2px 6px;font-size:10.5px;font-weight:700;line-height:1}
 #avbar .avb-esp{flex:1 1 auto}
 #avbar .avb-nube{display:flex;align-items:center;gap:6px;color:#9aa094;white-space:nowrap;flex:0 0 auto}
@@ -119,6 +120,7 @@ body.con-avbar>header{top:38px}
   #avbar{gap:8px;padding:0 10px}
   #avbar .avb-marca span,#avbar .avb-nube span,#avbar .avb-hub{display:none!important}
   #avbar nav a{padding:0 8px}
+  #avbar .avb-l{display:none} #avbar .avb-c{display:inline}
   #avbar .avb-resp>button{padding:4px 9px;font-size:11.5px}
   #avbar .avb-resp .avb-largo{display:none}
   #avbar .avb-resp .avb-corto{display:inline}
@@ -130,9 +132,10 @@ body.con-avbar>header{top:38px}
     <span>AVER<b>ARQ</b></span>
   </a>
   <nav>
-    <a data-app-link="organizador" data-dest="organizador/" title="Captación, proyectos y pagos">Organizador</a>
+    <a data-app-link="organizador" data-dest="organizador/" title="Captación, proyectos y pagos"><span class="avb-l">Organizador</span><span class="avb-c">Org.</span></a>
     <a data-app-link="gestor" data-dest="gestor/" title="Cubicación, presupuesto y obra">Gestor</a>
     <a data-app-link="boletas" data-dest="boletas/" title="Fotos de boletas">Boletas<span class="avb-num" id="avbBol" hidden></span></a>
+    <a data-app-link="mensajeria" data-dest="mensajeria/" title="Avisos automáticos a clientes">Mensajes</a>
     <a class="avb-hub" data-dest="av/" title="Todas las herramientas">Hub</a>
   </nav>
   <div class="avb-esp"></div>
@@ -156,6 +159,9 @@ body.con-avbar>header{top:38px}
   bar.querySelectorAll("[data-app-link]").forEach(function(a){
     if(a.getAttribute("data-app-link")===APP){ a.classList.add("activa"); a.removeAttribute("href"); a.setAttribute("aria-current","page"); }
   });
+  // en pantallas angostas la barra se desplaza: que la pestaña actual quede a la vista
+  var act=bar.querySelector("nav a.activa"), nav=bar.querySelector("nav");
+  if(act&&nav&&nav.scrollWidth>nav.clientWidth)nav.scrollLeft=Math.max(0,act.offsetLeft-nav.clientWidth/2+act.offsetWidth/2);
 
   var $=function(id){return document.getElementById(id);};
   function cfg(){
