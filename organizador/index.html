@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Organizador Averarq v1.4 · Captación, Proyectos y Pagos</title>
+<title>Organizador Averarq v1.5 · Captación, Proyectos y Pagos</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -1032,6 +1032,7 @@ body.con-avbar>header{top:38px}
           <option>Regularización</option>
           <option>Remodelación</option>
           <option>Comercial</option>
+          <option>Otro</option>
         </select>
       </div>
       <div class="field">
@@ -1346,8 +1347,8 @@ body.con-avbar>header{top:38px}
 <script>
 /* Versión del ORGANIZADOR. Se sube al mismo tiempo que el archivo:
    así, si hay dos copias dando vueltas, se distinguen a simple vista. */
-const ORG_VERSION = "v1.4";
-const ORG_FECHA   = "16-12-2026";
+const ORG_VERSION = "v1.5";
+const ORG_FECHA   = "22-12-2026";
 (function(){
   const el = document.getElementById('orgVer');
   if(el){ el.textContent = ORG_VERSION; el.title = 'Organizador ' + ORG_VERSION + ' · ' + ORG_FECHA; }
@@ -1409,6 +1410,8 @@ if(!leads){
   save();
 }
 
+// Los textos de un contacto pueden venir de la web: se muestran siempre como texto, nunca como HTML
+function txtSeguro(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function save(){ localStorage.setItem('averarq_pipeline_v1', JSON.stringify(leads)); cloudPush(); }
 function daysSince(dateStr){ if(!dateStr) return 0; const d1=new Date(dateStr), d2=new Date(); return Math.floor((d2-d1)/(1000*60*60*24)); }
 function isRisk(lead){
@@ -1449,15 +1452,15 @@ function render(){
       card.addEventListener('click', ()=> openModal(lead.id));
       card.innerHTML = `
         <div class="card-top">
-          <div class="card-name">${lead.nombre}</div>
+          <div class="card-name">${txtSeguro(lead.nombre)}</div>
           ${risk?'<div class="card-flag">⚠ en riesgo</div>':''}
         </div>
-        <div class="card-meta">${lead.comuna || ''}</div>
+        <div class="card-meta">${txtSeguro(lead.comuna)}</div>
         <div class="card-tags">
-          <span class="tag tipo">${lead.tipo}</span>
+          <span class="tag tipo">${txtSeguro(lead.tipo)}</span>
           <span class="tag fuente">${lead.fuente}</span>
         </div>
-        <div class="card-days">${daysSince(lead.fechaMov)} día(s) sin movimiento ${lead.accion?(' · Próx: '+lead.accion):''}</div>
+        <div class="card-days">${daysSince(lead.fechaMov)} día(s) sin movimiento ${lead.accion?(' · Próx: '+txtSeguro(lead.accion)):''}</div>
       `;
       body.appendChild(card);
     });
@@ -1526,7 +1529,7 @@ function toggleMotivo(){
 
 function renderNotes(notas){
   const list = document.getElementById('notesList');
-  list.innerHTML = notas.length ? notas.slice().reverse().map(n=>`<div class="note"><div class="date">${n.fecha}</div>${n.texto}</div>`).join('') : '<div style="font-size:12px;color:var(--gris);">Sin notas todavía.</div>';
+  list.innerHTML = notas.length ? notas.slice().reverse().map(n=>`<div class="note"><div class="date">${n.fecha}</div>${txtSeguro(n.texto)}</div>`).join('') : '<div style="font-size:12px;color:var(--gris);">Sin notas todavía.</div>';
 }
 function addNote(){
   const input = document.getElementById('newNote');
@@ -1658,7 +1661,7 @@ function renderResumen(){
 
   const items = [];
   vencidosProy.forEach(p=> items.push({urgente:true, text:`<b>${p.nombre}</b> — ${p.fechaLabel||'fecha crítica'} vencida`, action:`openProjModal('${p.id}')`}));
-  leadsRiesgo.forEach(l=> items.push({urgente:true, text:`<b>${l.nombre}</b> — sin novedades hace ${daysSince(l.fechaMov)} día(s)`, action:`openModal('${l.id}')`}));
+  leadsRiesgo.forEach(l=> items.push({urgente:true, text:`<b>${txtSeguro(l.nombre)}</b> — sin novedades hace ${daysSince(l.fechaMov)} día(s)`, action:`openModal('${l.id}')`}));
   proyectos.filter(p=>p.prioridad==='alta' && !vencidosProy.includes(p)).forEach(p=> items.push({urgente:false, text:`<b>${p.nombre}</b> — prioridad alta`, action:`openProjModal('${p.id}')`}));
 
   const list = document.getElementById('atencionList');
@@ -3829,6 +3832,7 @@ function cloudPull(){
       render(); renderResumen();
       const at = document.getElementById('tab-proyectos');
       if(at && at.classList.contains('active')) renderProyectos();
+      importarContactosWeb();   // solo aquí: recién bajado el estado de la nube
     })
     .catch(err=>{
       cloudReady = true; // permite guardar aunque la primera carga falle
@@ -3836,6 +3840,63 @@ function cloudPull(){
       if(badge2){ badge2.className='cloud-dot err'; badge2.title='Sin conexión con la nube — se usa copia local'; }
     });
 }
+
+// ============================================================
+//  CONSULTAS DEL FORMULARIO DE AVERARQ.CL
+//  Se importan SOLO al abrir la página, con el estado recién bajado.
+//  Con la página ya abierta únicamente se avisa: guardar desde una
+//  pestaña vieja pisaría lo que hayas cambiado en otro dispositivo.
+// ============================================================
+function avisoWeb(texto, alTocar){
+  let t = document.getElementById('avisoWeb');
+  if(!t){ t = document.createElement('button'); t.id='avisoWeb'; t.type='button'; document.body.appendChild(t); }
+  t.style.cssText='position:fixed;right:20px;bottom:20px;z-index:9999;background:#FC4C02;color:#111311;border:0;padding:14px 18px;font:600 14px/1.4 Barlow,Arial,sans-serif;text-align:left;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer;max-width:320px';
+  t.textContent = texto;
+  t.onclick = ()=>{ t.remove(); if(alTocar) alTocar(); };
+}
+function pedirContactosWeb(){
+  return fetch(cloudUrl('/api/contacto'), { headers: cloudHeaders() })
+    .then(r=> r.ok ? r.json() : null).then(d=> (d && Array.isArray(d.contactos)) ? d.contactos : []);
+}
+function sacarContactoWeb(id){
+  return fetch(cloudUrl('/api/contacto/'+encodeURIComponent(id)), { method:'DELETE', headers: cloudHeaders() }).catch(()=>{});
+}
+async function importarContactosWeb(){
+  if(!cloudConfig) return;
+  try{
+    const lista = await pedirContactosWeb();
+    if(!lista.length) return;
+    const hoy = new Date().toLocaleDateString('sv-SE');
+    const nombres = [];
+    lista.forEach(c=>{
+      const lid = 'web-' + c.id;
+      if(leads.some(l=>l.id===lid)) return;
+      const fecha = new Date(c.fecha || Date.now()).toLocaleDateString('sv-SE');
+      const notas = [{ fecha, texto: 'Consulta desde averarq.cl: ' + (c.mensaje || '(sin mensaje)') }];
+      if(c.rol) notas.push({ fecha, texto: 'Rol del predio: ' + c.rol });
+      if(c.estimacion) notas.push({ fecha, texto: 'Vio en el cotizador: ' + c.estimacion });
+      if(c.pagina) notas.push({ fecha, texto: 'Llegó desde: ' + c.pagina });
+      leads.push({ id: lid, nombre: c.nombre || 'Sin nombre', contacto: c.contacto || '', comuna: c.comuna || '',
+        tipo: c.tipo || 'Otro', fuente:'Sitio web', etapa:'nuevo', accion:'Responder consulta web', fechaAccion: hoy,
+        motivo:'', fechaIngreso: fecha, fechaMov: fecha, notas });
+      nombres.push(c.nombre || 'Sin nombre');
+    });
+    if(nombres.length){
+      localStorage.setItem('averarq_pipeline_v1', JSON.stringify(leads));
+      render(); renderResumen();
+      avisoWeb((nombres.length===1 ? 'Nueva consulta web: ' : nombres.length + ' consultas web nuevas: ') + nombres.join(', '));
+      const r = await fetch(cloudUrl('/api/estado'), { method:'PUT', headers:{ ...cloudHeaders(), 'Content-Type':'application/json' },
+        body: JSON.stringify({ leads, proyectos, config:{ ordenCliente: ordenClienteDocs }, savedAt: new Date().toISOString() }) });
+      if(!r.ok) return;   // siguen en la bandeja: se reintenta al volver a abrir
+    }
+    await Promise.all(lista.map(c=> sacarContactoWeb(c.id)));
+  }catch(e){ /* sin conexión: quedan en la bandeja */ }
+}
+setInterval(()=>{
+  if(!cloudConfig || document.hidden) return;
+  pedirContactosWeb().then(l=>{ if(l.length) avisoWeb('Llegó una consulta desde la web. Toca aquí para recargar y verla.', ()=>location.reload()); }).catch(()=>{});
+}, 10*60*1000);
+
 cloudPull();
 respCargar();
 </script>

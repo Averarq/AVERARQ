@@ -942,6 +942,25 @@
   .contacto-link-label { font-size: 11px; color: var(--gris); letter-spacing: 0.1em; font-family: var(--display); font-weight: 500; }
   .contacto-link-value { font-size: 14px; color: var(--claro); margin-top: 1px; }
 
+  /* FORMULARIO DE CONTACTO */
+  .cform { position: relative; padding: 2rem; background: var(--medio); border-radius: 2px; margin-bottom: 1.5rem; }
+  .cform-title { font-family: var(--display); font-size: 14px; font-weight: 600; letter-spacing: 0.2em; color: var(--naranja); margin-bottom: 1rem; }
+  .cform-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .cform-f { margin-bottom: 14px; min-width: 0; }
+  .cform label { display: block; font-size: 13px; color: #a3a39b; margin-bottom: 5px; }
+  .cform input, .cform select, .cform textarea { width: 100%; box-sizing: border-box; background: var(--oscuro); color: var(--claro); border: 1px solid rgba(255,255,255,0.18); border-radius: 2px; padding: 11px 12px; font-family: var(--body); font-size: 16px; font-weight: 300; line-height: 1.4; }
+  .cform textarea { min-height: 96px; resize: vertical; }
+  .cform input:focus-visible, .cform select:focus-visible, .cform textarea:focus-visible { outline: 2px solid var(--naranja); outline-offset: 1px; }
+  .cform-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .cform-est { font-size: 13px; color: #a3a39b; margin-bottom: 14px; }
+  .cform button { width: 100%; background: var(--naranja); color: var(--oscuro); border: 0; border-radius: 2px; padding: 14px; font-family: var(--display); font-weight: 600; font-size: 16px; letter-spacing: 0.06em; cursor: pointer; }
+  .cform button:disabled { opacity: 0.6; cursor: wait; }
+  .cform-nota { font-size: 13px; color: #a3a39b; margin-top: 10px; }
+  .cform-msg { font-size: 15px; margin-top: 10px; }
+  .cform-msg:empty { display: none; }
+  .cform-msg.err { color: #ff9a70; }
+  @media (max-width: 480px) { .cform { padding: 1.5rem; } .cform-row { grid-template-columns: 1fr; } }
+
   .zona-lista {
     padding: 2rem;
     background: var(--medio);
@@ -1601,7 +1620,7 @@
     <div>
       <p class="section-label" style="margin-bottom:1.5rem;">Contacto</p>
       <h2 class="contacto-titulo">¿Tienes<br>un terreno?<br><em>Conversemos.</em></h2>
-      <p class="contacto-sub">Cuéntame en qué estás pensando. Sin compromiso, sin formularios. Solo una conversación directa.</p>
+      <p class="contacto-sub">Cuéntame en qué estás pensando. Sin compromiso: escríbeme por WhatsApp o déjame tus datos y te contacto yo.</p>
       <div class="contacto-links">
         <a href="https://wa.me/56954317945?text=Hola%20%2AAverarq%2A%3B%20estuve%20viendo%20la%20web%20y%20quiero%20consultar%20sobre%20un%20proyecto%20que%20tengo%20en%20mente." class="contacto-link" target="_blank" rel="noopener">
           <div class="contacto-link-icon">
@@ -1642,6 +1661,22 @@
       </div>
     </div>
     <div>
+      <form class="cform" id="cform" novalidate>
+        <p class="cform-title">Déjame tus datos</p>
+        <div class="cform-row">
+          <div class="cform-f"><label for="cf-nombre">Nombre</label><input id="cf-nombre" name="nombre" autocomplete="name" maxlength="80" required></div>
+          <div class="cform-f"><label for="cf-contacto">WhatsApp o correo</label><input id="cf-contacto" name="contacto" maxlength="120" required></div>
+          <div class="cform-f"><label for="cf-comuna">Comuna del proyecto</label><select id="cf-comuna" name="comuna"><option value="">Elegir</option><option>Llay-Llay</option><option>Catemu</option><option>Panquehue</option><option>San Felipe</option><option>Putaendo</option><option>Santa María</option><option>Rinconada</option><option>Los Andes</option><option>Calle Larga</option><option>Quillota</option><option>La Calera</option><option>Nogales</option><option>Hijuelas</option><option>La Cruz</option><option>Limache</option><option>Olmué</option><option>Villa Alemana</option><option>Quilpué</option><option>Viña del Mar</option><option>Valparaíso</option><option>Concón</option><option>Casablanca</option><option>Otra</option></select></div>
+          <div class="cform-f"><label for="cf-tipo">Tipo de proyecto</label><select id="cf-tipo" name="tipo"><option value="">Elegir</option><option>Construcción nueva</option><option>Ampliación</option><option>Regularización</option><option>Remodelación</option><option>Comercial</option><option>Otro</option></select></div>
+        </div>
+        <div class="cform-f"><label for="cf-mensaje">Cuéntame brevemente</label><textarea id="cf-mensaje" name="mensaje" maxlength="1500"></textarea></div>
+        <div class="cform-f"><label for="cf-rol">Rol del predio (opcional)</label><input id="cf-rol" name="rol" maxlength="30"></div>
+        <div class="cform-hp" aria-hidden="true"><label for="cf-empresa">No llenar</label><input id="cf-empresa" name="empresa" tabindex="-1" autocomplete="off"></div>
+        <p class="cform-est" id="cf-est" hidden></p>
+        <button type="submit" id="cf-btn">Enviar consulta</button>
+        <p class="cform-msg" id="cf-msg" role="status" aria-live="polite"></p>
+        <p class="cform-nota">Usaré tus datos solo para responder esta consulta.</p>
+      </form>
       <div class="zona-lista">
         <p class="zona-lista-title">Zona de cobertura · Región de Valparaíso</p>
         <div class="zona-items">
@@ -1947,6 +1982,58 @@
     raf = null;
     iso.style.transform = 'translate(' + tx + 'px, calc(-50% + ' + ty + 'px))';
   }
+})();
+</script>
+
+<script>
+/* Formulario de contacto → Worker averarq-backend → ORGANIZADOR */
+(function () {
+  var f = document.getElementById('cform');
+  if (!f) return;
+  var DESTINO = 'https://averarq-backend.ai-veradonoso.workers.dev/api/contacto';
+  var $ = function (id) { return document.getElementById(id); };
+  var campo = function (n) { return f.elements[n]; };
+  var cot = $('cotizador'), uso = false;
+  function usado(e) { if (e.target.closest('.opcion, input')) uso = true; }
+  if (cot) { cot.addEventListener('click', usado); cot.addEventListener('input', usado); }
+
+  function estimacion() {
+    if (!uso) return '';
+    var a = $('uf-min').textContent.trim(), b = $('uf-max').textContent.trim();
+    if (!/\d/.test(a)) return '';
+    var ops = [].map.call(cot.querySelectorAll('.opcion.activa'), function (o) { return o.firstChild.textContent.trim(); });
+    return a + (/\d/.test(b) ? '–' + b : '') + ' UF · ' + $('m2').value + ' m² · ' + ops.join(' · ');
+  }
+  function procedencia() {
+    var r = document.referrer;
+    if (!r) return 'Entrada directa a averarq.cl';
+    try { var u = new URL(r); return u.host === location.host ? 'averarq.cl' + u.pathname : u.host; } catch (e) { return ''; }
+  }
+  f.addEventListener('focusin', function () {
+    var e = estimacion(), p = $('cf-est');
+    p.hidden = !e;
+    p.textContent = e ? 'Se adjunta tu estimación: ' + e : '';
+  });
+  function decir(t, mal) { var m = $('cf-msg'); m.className = 'cform-msg' + (mal ? ' err' : ''); m.textContent = t; }
+
+  f.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var d = { estimacion: estimacion(), pagina: procedencia() };
+    ['nombre', 'contacto', 'comuna', 'tipo', 'mensaje', 'rol', 'empresa'].forEach(function (n) { d[n] = campo(n).value.trim(); });
+    if (d.nombre.length < 2) { decir('Escribe tu nombre.', true); campo('nombre').focus(); return; }
+    if (d.contacto.length < 6) { decir('Déjame un WhatsApp o correo para responderte.', true); campo('contacto').focus(); return; }
+    var falla = 'No se pudo enviar. Escríbeme por WhatsApp, por favor.';
+    $('cf-btn').disabled = true;
+    decir('Enviando…');
+    fetch(DESTINO, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) { decir(j.error || falla, true); return; }
+        f.reset(); $('cf-est').hidden = true;
+        decir('Gracias, recibí tu consulta. Te contacto a la brevedad.');
+      }); })
+      .catch(function () { decir(falla, true); })
+      .then(function () { $('cf-btn').disabled = false; });
+  });
 })();
 </script>
 

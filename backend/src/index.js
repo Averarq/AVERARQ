@@ -1,5 +1,6 @@
 // AVERARQ · Backend (Cloudflare Worker + KV, sin R2)
 // ============================================================================
+//  v14.1 · POST /api/contacto: formulario de averarq.cl → bandeja → ORGANIZADOR + aviso por correo — 2026-12-22
 //  v14 · MENSAJERÍA: avisos al cliente (novedades 20:00, recordatorio de cuotas, a pedido) — 2026-12-16
 //  v13.3 · /api/seguimiento entrega soloObra (proyecto solo de construcción) — 2026-12-01
 //  v13.2 · POST /api/boletas/leer-ahora: lectura a pedido (dispara la tarea programada) — 2026-11-19
@@ -69,6 +70,9 @@
 //   GET    /api/mensajes[/previa|/historial|/whatsapp]  -> mensajería (ver src/mensajes.js)
 //   PUT    /api/mensajes/config       -> interruptores, contactos y plantillas
 //   POST   /api/mensajes/enviar|recordar|omitir|probar|correr|whatsapp/:id/hecho
+//   POST   /api/contacto              -> (PÚBLICA) consulta del formulario de averarq.cl
+//   GET    /api/contacto              -> consultas web que el ORGANIZADOR aún no importa
+//   DELETE /api/contacto/:id          -> saca una consulta ya importada
 //   (tarea horaria) cada hora revisa si son las 20:00 en Chile y corre la mensajería
 //
 // Auth: header  Authorization: Bearer <API_TOKEN>   (wrangler secret put API_TOKEN)
@@ -79,7 +83,7 @@ import GESTOR_HTML from "./gestor.html";
 import BOLETAS_PROMPT from "./boletas_prompt.js";
 import { crearMensajeria, MENSAJES_VERSION } from "./mensajes.js";
 
-const BACKEND_VERSION = "v14";
+const BACKEND_VERSION = "v14.1";
 
 // Entrega el GESTOR inyectando el origen del propio Worker como URL de la nube
 function servirGestor(origin) {
@@ -425,6 +429,67 @@ async function resumenObraCliente(env, cliente) {
 // informa al cliente sea exactamente lo que el cliente ve.
 const MSJ = crearMensajeria({ calcAvance, expedientePublico, listarTodo, docDesdeMeta, resumenObraCliente });
 
+// ---------- FORMULARIO DE CONTACTO DE LA WEB ----------
+// Cada consulta queda en una clave propia (webcontacto:*), nunca dentro de
+// estado:global: ese lo escribe entero el ORGANIZADOR y la pisaría.
+const ORIGENES_WEB = ["https://averarq.cl", "https://www.averarq.cl"];
+const TIPOS_WEB = ["Construcción nueva", "Ampliación", "Regularización", "Remodelación", "Comercial", "Otro"];
+const MAX_BANDEJA_WEB = 60;   // tope de consultas sin importar: frena una avalancha de spam
+const MAX_POR_IP = 3;         // por conexión, cada 10 minutos
+// Texto de un desconocido: sin caracteres de control y sin < > (no puede traer HTML)
+function limpio(v, max) {
+  return String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/</g, "‹").replace(/>/g, "›").trim().slice(0, max);
+}
+const escHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+async function avisarConsulta(env, c) {
+  const filas = [["Nombre", c.nombre], ["Contacto", c.contacto], ["Comuna", c.comuna], ["Tipo", c.tipo], ["Rol", c.rol],
+    ["Mensaje", c.mensaje], ["Cotizador", c.estimacion], ["Llegó desde", c.pagina]].filter((f) => f[1]);
+  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#212322"><p style="font-size:18px;font-weight:bold;border-left:5px solid #FC4C02;padding-left:10px">Nueva consulta desde averarq.cl</p><table cellpadding="6">` +
+    filas.map((f) => `<tr><td style="color:#777;vertical-align:top">${f[0]}</td><td><b>${escHtml(f[1])}</b></td></tr>`).join("") +
+    `</table><p>Al abrir el ORGANIZADOR aparece como contacto nuevo.</p></div>`;
+  const r = await MSJ.avisoInterno(env, { asunto: `Nueva consulta web · ${c.nombre}${c.comuna ? " · " + c.comuna : ""}`, html, texto: filas.map((f) => f[0] + ": " + f[1]).join("\n") });
+  if (!r.ok) console.log("aviso consulta web:", r.error);
+}
+
+async function recibirContacto(request, env, ctx, origin) {
+  if (!ORIGENES_WEB.includes(origin)) return json({ error: "Origen no permitido." }, 403, origin);
+  try {
+    const raw = await request.text();
+    if (raw.length > 8000) return json({ error: "El mensaje es demasiado largo." }, 413, origin);
+    let b = null;
+    try { b = JSON.parse(raw); } catch (e) {}
+    if (!b || typeof b !== "object") return json({ error: "Datos inválidos." }, 400, origin);
+    if (limpio(b.empresa, 50)) return json({ ok: true }, 200, origin);   // campo trampa: solo lo llena un robot
+    const nombre = limpio(b.nombre, 80), contacto = limpio(b.contacto, 120);
+    if (nombre.length < 2) return json({ error: "Falta tu nombre." }, 400, origin);
+    if (contacto.length < 6) return json({ error: "Falta un WhatsApp o correo para responderte." }, 400, origin);
+
+    const kv = env.DOCS_KV;
+    const lleno = { error: "No pudimos recibir tu consulta por aquí. Escríbenos por WhatsApp, por favor." };
+    const clave = "rl:contacto:" + (request.headers.get("CF-Connecting-IP") || "sin-ip");
+    const usados = Number((await kv.get(clave)) || 0);
+    if (usados >= MAX_POR_IP) return json(lleno, 429, origin);
+    if ((await listarTodo(kv, "webcontacto:")).length >= MAX_BANDEJA_WEB) return json(lleno, 429, origin);
+    await kv.put(clave, String(usados + 1), { expirationTtl: 600 });
+
+    const id = Date.now().toString(36) + "-" + crypto.randomUUID().slice(0, 8);
+    const c = {
+      id, fecha: new Date().toISOString(), nombre, contacto,
+      comuna: limpio(b.comuna, 60), tipo: TIPOS_WEB.includes(b.tipo) ? b.tipo : "Otro",
+      rol: limpio(b.rol, 30), mensaje: limpio(b.mensaje, 1500),
+      estimacion: limpio(b.estimacion, 200), pagina: limpio(b.pagina, 120),
+    };
+    await kv.put("webcontacto:" + id, JSON.stringify(c));
+    const aviso = avisarConsulta(env, c).catch((e) => console.log("aviso consulta web:", e && e.message));
+    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(aviso); else await aviso;
+    return json({ ok: true }, 201, origin);
+  } catch (e) {
+    console.log("contacto:", e && e.message);
+    return json({ error: "No se pudo enviar. Escríbenos por WhatsApp, por favor." }, 500, origin);
+  }
+}
+
 export default {
   // Tarea horaria (wrangler.toml → [triggers]): a las 20:00 de Chile corre la mensajería
   async scheduled(event, env, ctx) {
@@ -455,6 +520,11 @@ export default {
     if (parts[1] === "version" && parts.length === 2 && request.method === "GET") {
       const g = GESTOR_HTML.match(/GESTOR_VERSION="([^"]+)"/);
       return json({ backend: BACKEND_VERSION, gestor: g ? g[1] : null, mensajes: MENSAJES_VERSION }, 200, origin);
+    }
+
+    // ---------- FORMULARIO DE LA WEB (pública, solo desde averarq.cl) ----------
+    if (parts[1] === "contacto" && parts.length === 2 && request.method === "POST") {
+      return recibirContacto(request, env, ctx, origin);
     }
 
     // ============================================================
@@ -629,6 +699,19 @@ export default {
     try {
       // ---------- MENSAJERÍA (avisos al cliente) ----------
       if (parts[1] === "mensajes") return await MSJ.ruta(request, env, parts, url, origin, json);
+
+      // ---------- CONSULTAS DE LA WEB POR IMPORTAR ----------
+      if (parts[1] === "contacto") {
+        if (request.method === "GET" && parts.length === 2) {
+          const ks = await listarTodo(env.DOCS_KV, "webcontacto:");
+          const vs = await Promise.all(ks.map((k) => env.DOCS_KV.get(k.name)));
+          return json({ contactos: vs.filter(Boolean).map((v) => JSON.parse(v)) }, 200, origin);
+        }
+        if (request.method === "DELETE" && parts.length === 3) {
+          await env.DOCS_KV.delete("webcontacto:" + parts[2]);
+          return json({ ok: true }, 200, origin);
+        }
+      }
 
       // ---------- ESTADO COMPLETO ----------
       if (parts[1] === "estado") {

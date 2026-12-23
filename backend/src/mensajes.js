@@ -20,7 +20,7 @@
 //             msj:hist:<ts> · msj:wa:<ts> · msj:corrida:<fecha>
 // ============================================================================
 
-export const MENSAJES_VERSION = "v1";
+export const MENSAJES_VERSION = "v1.1";
 
 const TZ = "America/Santiago";
 const SEGUIMIENTO = "https://averarq.cl/seguimiento/?c=";
@@ -491,5 +491,11 @@ ${codigo ? `<p style="margin:0 0 22px"><a href="${SEGUIMIENTO + encodeURICompone
     return json({ error: "Ruta de mensajes no válida." }, 404, origin);
   }
 
-  return { ruta, tick, correr, diferencias, fotoDe };
+  // Aviso solo para el taller (no pasa por el modo prueba): lo usa el formulario de la web
+  async function avisoInterno(env, { asunto, html, texto }) {
+    const cfg = await leerCfg(env.DOCS_KV);
+    return enviarCorreo(env, cfg, { para: cfg.copia || cfg.correoPrueba, asunto, html, texto, interno: true });
+  }
+
+  return { ruta, tick, correr, diferencias, fotoDe, avisoInterno };
 }
