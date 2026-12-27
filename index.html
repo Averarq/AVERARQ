@@ -8,6 +8,16 @@
 <link rel="icon" type="image/png" href="media/img/f0cefdb2e8.png">
 <link rel="apple-touch-icon" href="media/img/0a0f08024a.png">
 <meta name="theme-color" content="#FF4D00">
+<link rel="canonical" href="https://averarq.cl/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_CL">
+<meta property="og:url" content="https://averarq.cl/">
+<meta property="og:title" content="Averarq · Arquitectura & Construcción · Valle del Aconcagua">
+<meta property="og:description" content="Diseño de viviendas, regularizaciones e inspección de obra en el Valle del Aconcagua. Arquitecto PUCV.">
+<meta property="og:image" content="https://averarq.cl/media/og-averarq.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,300;0,400;0,500;1,200;1,300;1,400;1,500;1,600&family=Barlow+Condensed:ital,wght@0,500;0,600;1,500;1,600&family=Playfair+Display:ital,wght@1,500;1,600&family=DM+Serif+Display:ital@1&family=Space+Grotesk:wght@500&family=IBM+Plex+Mono:ital,wght@1,400;1,500&family=Bebas+Neue&display=swap" rel="stylesheet">
@@ -1283,6 +1293,58 @@
     .hero-video img { transition: none; }
   }
 </style>
+<style>
+  /* ── MEJORAS DE PORTADA — dic 2026 ── */
+  .servicio { display: flex; flex-direction: column; }
+  .servicio-link { margin-top: auto; padding-top: 1rem; font-size: 14px; font-weight: 400; color: var(--naranja); text-underline-offset: 3px; }
+  .servicio-link:hover { color: var(--claro); }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--claro); outline-offset: 3px; }
+
+  .mono { background: var(--naranja); color: var(--oscuro); }
+  .mono-in { max-width: 1100px; margin: 0 auto; padding: 4rem 2rem; display: grid; grid-template-columns: 1fr 1fr; gap: 2rem 4rem; align-items: end; }
+  .mono h2 { font-family: var(--display); font-weight: 600; font-size: clamp(2.2rem, 5vw, 3.9rem); line-height: 0.98; letter-spacing: -0.01em; }
+  .mono p { font-size: 17px; font-weight: 500; line-height: 1.5; }
+  .mono-btn { display: inline-block; margin-top: 1.5rem; background: var(--oscuro); color: var(--claro); font-family: var(--display); font-weight: 600; font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase; text-decoration: none; padding: 15px 28px; border-radius: 2px; transition: background 0.2s; }
+  .mono-btn:hover { background: #2b2b28; }
+  .mono-btn:focus-visible { outline-color: var(--oscuro); }
+
+  .portal { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem 4rem; align-items: center; }
+  .portal h2 { font-family: var(--display); font-weight: 600; font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.02; letter-spacing: -0.01em; }
+  .portal h2 em { color: var(--naranja); }
+  .portal-txt { font-size: 17px; margin: 1.25rem 0 2rem; color: #c9c7c0; max-width: 460px; }
+  .portal .btn-ghost { display: inline-block; }
+  .ficha { background: var(--medio); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 1.75rem; font-size: 15px; font-weight: 400; }
+  .ficha-top { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; align-items: baseline; margin-bottom: 1.25rem; }
+  .ficha-top strong { font-family: var(--display); font-weight: 600; font-size: 1.6rem; line-height: 1.1; }
+  .ficha-top span, .ficha dd { color: #c9c7c0; }
+  .ficha-av { display: flex; justify-content: space-between; margin-bottom: 8px; }
+  .ficha-barra { height: 8px; border-radius: 4px; background: #383835; margin-bottom: 1.25rem; }
+  .ficha-barra i { display: block; width: 70%; height: 8px; border-radius: 4px; background: var(--naranja); }
+  .ficha dl { border-top: 1px solid #383835; padding-top: 0.75rem; }
+  .ficha dl div { display: flex; justify-content: space-between; gap: 16px; padding: 5px 0; }
+  .ficha dd.ok { color: #9ccf8a; }
+
+  a.zona-item { color: var(--claro); border-color: rgba(255,255,255,0.35); text-decoration: none; transition: border-color 0.2s, color 0.2s; }
+  a.zona-item:hover { color: var(--naranja); border-color: var(--naranja); }
+
+  @media (max-width: 860px) {
+    .mono-in, .portal { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 700px) {
+    .mono-in { padding: 3rem 1.25rem; }
+    /* Menú en dos filas: marca y contacto arriba, páginas abajo */
+    html { scroll-padding-top: 5.5rem; }
+    nav { flex-wrap: wrap; padding: 0.7rem 1.25rem 0.3rem; gap: 0 0.9rem; }
+    .logo { margin-right: auto; }
+    .nav-links { display: contents; }
+    .nav-cta { order: 1; padding: 8px 14px; }
+    nav::after { content: ''; order: 2; flex-basis: 100%; }
+    .nav-link { order: 3; font-size: 14px; padding: 8px 0; margin-right: 0.5rem; }
+    a.zona-item { padding: 9px 14px; font-size: 14px; }
+    .servicio-desc { font-size: 15px; }
+    .servicio-link { font-size: 15px; padding: 1rem 0 0.25rem; }
+  }
+</style>
 </head>
 <body>
 
@@ -1298,6 +1360,8 @@
         <polygon fill="#fc4c02" points="879.25 931.98 523.94 931.98 702.32 489.3 752.32 617.77 855.82 617.77 740.88 332.49 666.62 332.49 384.85 1019.93 488.57 1019.74 914.32 1019.74 949.4 1107.51 1055.15 1107.47 983.44 930.64 879.25 931.98"/>
       </svg>
     </a>
+    <a href="#proyectos" class="nav-link">Proyectos</a>
+    <a href="/regularizaciones/" class="nav-link">Regularizaciones</a>
     <a href="/seguimiento/" class="nav-link">Seguimiento</a>
     <a href="#contacto" class="nav-cta">Conversemos</a>
   </div>
@@ -1350,7 +1414,7 @@
       </p>
       <div class="hero-actions">
         <a href="#cotizador" class="btn-primary">Cotizar proyecto</a>
-        <a href="#proyectos" class="btn-ghost">Ver trabajos</a>
+        <a href="/regularizaciones/" class="btn-ghost">Regularizar mi casa</a>
       </div>
     </div>
   </section>
@@ -1374,27 +1438,42 @@
         <p class="servicio-num">01</p>
         <h3 class="servicio-title">Diseño & documentación</h3>
         <p class="servicio-desc">Anteproyecto, proyecto definitivo y tramitación de permiso de edificación ante la DOM.</p>
+        <a href="#cotizador" class="servicio-link">Calcular honorarios</a>
       </div>
       <div class="servicio">
         <p class="servicio-num">02</p>
         <h3 class="servicio-title">Inspección técnica de obra</h3>
         <p class="servicio-desc">Visitas semanales, control de avance, coordinación con constructores y reportes al mandante.</p>
+        <a href="#contacto" class="servicio-link">Consultar por inspección</a>
       </div>
       <div class="servicio">
         <p class="servicio-num">03</p>
         <h3 class="servicio-title">Regularizaciones</h3>
         <p class="servicio-desc">Levantamiento as-built y gestión de recepción final para obras construidas sin permiso.</p>
+        <a href="/regularizaciones/" class="servicio-link">Ver si tu casa califica</a>
       </div>
       <div class="servicio">
         <p class="servicio-num">04</p>
         <h3 class="servicio-title">Levantamiento con dron</h3>
         <p class="servicio-desc">Levantamiento aéreo de terrenos, cubiertas y techumbres con dron propio: fotografía, inspección y apoyo a mediciones.</p>
+        <a href="#contacto" class="servicio-link">Consultar por dron</a>
       </div>
     </div>
   </div>
 
+  <!-- LEY DEL MONO: si cambia la ley, actualizar también /regularizaciones (objeto LEY) -->
+  <section class="mono" aria-label="Regularización de viviendas">
+    <div class="mono-in">
+      <h2>¿Construiste sin permiso? Revisa si puedes usar la Ley del Mono.</h2>
+      <div>
+        <p>Es un trámite simplificado para viviendas de hasta 140 m² construidas antes del 4 de febrero de 2016. Se puede ingresar hasta el 31 de diciembre de 2027, y el Congreso ya aprobó una ampliación que falta publicar.</p>
+        <a href="/regularizaciones/#test" class="mono-btn">Hacer el test</a>
+      </div>
+    </div>
+  </section>
+
   <!-- PROYECTOS -->
-  <div class="section" id="proyectos" style="padding-top:0;">
+  <div class="section" id="proyectos">
     <p class="section-label">Proyectos seleccionados</p>
     <div class="proyectos-grid">
       <div class="proyecto has-galeria sc-portada-swap" data-galeria="media/img/94e54a829a.webp|Exterior · acceso&#10;media/img/a4b39bb8c9.webp|Exterior · estacionamiento&#10;media/img/d5476edf67.webp|Interior · comedor&#10;media/img/0649a9dcca.webp|Faenas de obra gruesa iniciales&#10;media/img/058d597eb8.webp|Muros terminados e inicio de estructura de techo&#10;media/img/f8bd21abfd.webp|Terminación de techumbres&#10;media/img/bcb7b06841.webp|Detalle constructivo · montaje de cerchas en muros&#10;media/img/9f1e7a73ba.webp|Casa San Carlos · esquema de planta">
@@ -1547,6 +1626,28 @@
     </div>
   </div>
 
+  <!-- PORTAL DE SEGUIMIENTO -->
+  <div class="section" id="portal">
+    <div class="portal">
+      <div>
+        <h2>Sabes en qué va tu proyecto, <em>sin tener que preguntar.</em></h2>
+        <p class="portal-txt">Cada cliente recibe un código para entrar a su seguimiento: documentos, avance y pagos, a cualquier hora y desde el teléfono.</p>
+        <a href="/seguimiento/" class="btn-ghost">Entrar con mi código</a>
+      </div>
+      <div class="ficha" role="img" aria-label="Ejemplo del portal: avance del expediente 70 por ciento, con el estado de cada documento">
+        <div class="ficha-top"><strong>Vivienda de ejemplo</strong><span>En tramitación</span></div>
+        <div class="ficha-av"><span>Avance del expediente</span><span>70 %</span></div>
+        <div class="ficha-barra"><i></i></div>
+        <dl>
+          <div><dt>Plantas de arquitectura</dt><dd class="ok">Listo</dd></div>
+          <div><dt>Especificaciones técnicas</dt><dd class="ok">Listo</dd></div>
+          <div><dt>Ingreso a la DOM</dt><dd>Pendiente</dd></div>
+          <div><dt>Cuota 3 de 5</dt><dd>Vence en 12 días</dd></div>
+        </dl>
+      </div>
+    </div>
+  </div>
+
   <!-- COTIZADOR -->
   <div class="section cotizador-section" id="cotizador">
     <div class="cotizador-head">
@@ -1680,17 +1781,17 @@
       <div class="zona-lista">
         <p class="zona-lista-title">Zona de cobertura · Región de Valparaíso</p>
         <div class="zona-items">
-          <span class="zona-item">Llay-Llay</span>
-          <span class="zona-item">Catemu</span>
+          <a class="zona-item" href="/arquitecto-llay-llay/">Llay-Llay</a>
+          <a class="zona-item" href="/arquitecto-catemu/">Catemu</a>
           <span class="zona-item">Panquehue</span>
-          <span class="zona-item">San Felipe</span>
-          <span class="zona-item">Putaendo</span>
+          <a class="zona-item" href="/arquitecto-san-felipe/">San Felipe</a>
+          <a class="zona-item" href="/arquitecto-putaendo/">Putaendo</a>
           <span class="zona-item">Santa María</span>
           <span class="zona-item">Rinconada</span>
-          <span class="zona-item">Los Andes</span>
+          <a class="zona-item" href="/arquitecto-los-andes/">Los Andes</a>
           <span class="zona-item">Calle Larga</span>
           <span class="zona-item">Quillota</span>
-          <span class="zona-item">La Calera</span>
+          <a class="zona-item" href="/arquitecto-la-calera/">La Calera</a>
           <span class="zona-item">Nogales</span>
           <span class="zona-item">Hijuelas</span>
           <span class="zona-item">La Cruz</span>
@@ -2014,6 +2115,11 @@
     p.hidden = !e;
     p.textContent = e ? 'Se adjunta tu estimación: ' + e : '';
   });
+  /* Viene desde el test de /regularizaciones: deja el tipo elegido y el resumen escrito */
+  if (/[?&]tipo=regularizacion/.test(location.search)) {
+    campo('tipo').value = 'Regularización';
+    try { var t = sessionStorage.getItem('avq_test'); if (t && !campo('mensaje').value) campo('mensaje').value = t; } catch (e) {}
+  }
   function decir(t, mal) { var m = $('cf-msg'); m.className = 'cform-msg' + (mal ? ' err' : ''); m.textContent = t; }
 
   f.addEventListener('submit', function (ev) {
