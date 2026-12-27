@@ -2115,11 +2115,6 @@
     p.hidden = !e;
     p.textContent = e ? 'Se adjunta tu estimación: ' + e : '';
   });
-  /* Viene desde el test de /regularizaciones: deja el tipo elegido y el resumen escrito */
-  if (/[?&]tipo=regularizacion/.test(location.search)) {
-    campo('tipo').value = 'Regularización';
-    try { var t = sessionStorage.getItem('avq_test'); if (t && !campo('mensaje').value) campo('mensaje').value = t; } catch (e) {}
-  }
   function decir(t, mal) { var m = $('cf-msg'); m.className = 'cform-msg' + (mal ? ' err' : ''); m.textContent = t; }
 
   f.addEventListener('submit', function (ev) {

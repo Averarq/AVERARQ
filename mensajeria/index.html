@@ -9,7 +9,7 @@
 <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1440"><rect width="1440" height="1440" rx="220" fill="%23111311"/><polygon fill="%23fc4c02" points="879.25 931.98 523.94 931.98 702.32 489.3 752.32 617.77 855.82 617.77 740.88 332.49 666.62 332.49 384.85 1019.93 488.57 1019.74 914.32 1019.74 949.4 1107.51 1055.15 1107.47 983.44 930.64 879.25 931.98"/></svg>'>
 <style>
   /* ===================================================================
-     MENSAJERÍA AVERARQ · v1 · 2026-12-16
+     MENSAJERÍA AVERARQ · v1.1 · 2026-12-27 (pestaña Potenciales: consultas de la web)
      Avisos al cliente: el resumen de novedades de las 20:00, el recordatorio
      de cuota 2 días antes, el envío a pedido y el WhatsApp con un toque.
      Todo lo decide el Worker (src/mensajes.js); esta página solo lo muestra
@@ -83,6 +83,13 @@
   .hist .cab{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   .hist .det{ color:var(--gris); font-size:13px; margin-top:3px; white-space:pre-line; }
   #cfgNube{ max-width:460px; }
+  .pot .datos{ color:var(--neutro); font-size:14.5px; margin-top:6px; }
+  .pot .dicho{ white-space:pre-line; margin-top:8px; }
+  .pot ul{ margin:8px 0 0 18px; color:var(--neutro); font-size:14px; }
+  .pot details{ margin-top:8px; } .pot summary{ cursor:pointer; color:var(--gris); font-size:13.5px; padding:4px 0; }
+  .pot.listo{ opacity:.78; }
+  .filtro{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  .filtro button[aria-pressed=true]{ border-color:var(--orange); color:var(--orange2); }
   @media (max-width:700px){
     h1{ font-size:24px; } .grid2,.grid3{ grid-template-columns:1fr; }
     .tabla thead{ display:none; } .tabla tr{ display:block; border-bottom:1px solid var(--g2); padding:6px 0; } .tabla td{ display:block; border:0; padding:3px 0; }
@@ -337,6 +344,7 @@ body.con-avbar>header{top:38px}
 
     <div class="tabs" id="tabs">
       <button data-t="hoy" class="on">Hoy <span class="n" id="nHoy" hidden></span></button>
+      <button data-t="potenciales">Potenciales <span class="n" id="nPot" hidden></span></button>
       <button data-t="proximos">Próximos <span class="n" id="nProx" hidden></span></button>
       <button data-t="whatsapp">WhatsApp <span class="n" id="nWa" hidden></span></button>
       <button data-t="proyectos">Clientes</button>
@@ -354,6 +362,16 @@ body.con-avbar>header{top:38px}
         <textarea id="libreTxt" style="margin-top:8px" placeholder="Ej.: Conversamos por teléfono: la cuota de enero queda para el 30. Ya está actualizada en tu seguimiento."></textarea>
         <div class="fila"><button class="btn pri" id="libreBtn">Enviar ahora</button><span class="msg" id="libreMsg"></span></div>
       </div>
+    </section>
+
+    <section data-s="potenciales" hidden>
+      <p class="gris" style="margin-bottom:12px">Personas que dejaron sus datos en averarq.cl. A ellas no se les envía nada automático: las contactas tú.</p>
+      <div class="filtro" id="potFiltro">
+        <button class="btn mini" data-f="nuevo" aria-pressed="true">Por contactar</button>
+        <button class="btn mini" data-f="contactado" aria-pressed="false">Contactados</button>
+        <button class="btn mini" data-f="descartado" aria-pressed="false">Descartados</button>
+      </div>
+      <div id="potLista"></div>
     </section>
 
     <section data-s="proximos" hidden>
@@ -429,14 +447,15 @@ body.con-avbar>header{top:38px}
   window.addEventListener("beforeunload",e=>{ if(sucio){ e.preventDefault(); e.returnValue=""; } });
 
   // ---------- pestañas ----------
-  function irA(t){ $$("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t)); $$("section[data-s]").forEach(s=>s.hidden=s.dataset.s!==t); if(t==="historial")cargarHist(); if(t==="whatsapp")cargarWa(); }
+  function irA(t){ $$("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t)); $$("section[data-s]").forEach(s=>s.hidden=s.dataset.s!==t); if(t==="historial")cargarHist(); if(t==="whatsapp")cargarWa(); if(t==="potenciales")cargarPot(); }
   $("#tabs").addEventListener("click",e=>{ const b=e.target.closest("button"); if(b)irA(b.dataset.t); });
 
   // ---------- carga ----------
   async function cargar(){
     try{ D=await api(""); }catch(e){ $("#app").hidden=false; $("#avisos").innerHTML=`<div class="aviso rojo">${esc(e.message)}</div>`; return; }
     cfg=D.cfg; $("#app").hidden=false; pintarEstado(); pintarProyectos(); pintarAjustes();
-    await Promise.all([cargarPrevia(), cargarWa()]);
+    if(params.get("t")==="potenciales")irA("potenciales");
+    await Promise.all([cargarPrevia(), cargarWa(), cargarPot()]);
     if(FOCO){
       const tiene=D.proyectos.find(p=>p.id===FOCO), pc=cfg.proyectos[FOCO]||{};
       if(tiene && !(pc.email||pc.tel)){ irA("proyectos"); setTimeout(()=>resaltar("#pc-"+FOCO),60); }
@@ -529,6 +548,53 @@ body.con-avbar>header{top:38px}
     b.disabled=true; const t=b.textContent; b.textContent="Enviando…";
     try{ const j=await api("/recordar",{method:"POST",body:{proyId:b.dataset.recordar,fecha:b.dataset.fecha}}); b.textContent=j.prueba?"✓ a tu correo":"✓ enviado"; cargarWa(); }
     catch(err){ alert(err.message); b.textContent=t; b.disabled=false; }
+  });
+
+  // ---------- POTENCIALES CLIENTES ----------
+  let POT=[], potF="nuevo";
+  function celular(t){ if(String(t).includes("@"))return ""; let d=String(t||"").replace(/\D/g,""); if(d.length===8)d="9"+d; if(d.length===9&&d[0]==="9")d="56"+d; return d.length>=10?d:""; }
+  async function cargarPot(){
+    try{ POT=(await api("/potenciales")).potenciales||[]; }
+    catch(e){ $("#potLista").innerHTML=`<div class="aviso rojo">${/no válida/.test(e.message)?"Falta publicar el servidor nuevo (PUBLICAR.bat).":esc(e.message)}</div>`; return; }
+    pintarPot();
+  }
+  function pintarPot(){
+    const cuenta=f=>POT.filter(x=>x.estado===f).length, n=cuenta("nuevo");
+    $("#nPot").hidden=!n; $("#nPot").textContent=n;
+    $$("#potFiltro button").forEach(b=>{ b.setAttribute("aria-pressed",String(b.dataset.f===potF)); b.textContent=({nuevo:"Por contactar",contactado:"Contactados",descartado:"Descartados"})[b.dataset.f]+" ("+cuenta(b.dataset.f)+")"; });
+    const L=POT.filter(x=>x.estado===potF);
+    $("#potLista").innerHTML=L.length?L.map(x=>{
+      const tel=celular(x.contacto), mail=/@/.test(x.contacto), test=x.test||[];
+      return `<div class="card pot ${x.estado==="nuevo"?"":"listo"}" data-id="${esc(x.id)}">
+        <h3>${esc(x.nombre)} <span class="tag">${esc(x.tipo)}</span> <small>${cuando(x.fecha)}</small></h3>
+        <div class="datos">${[x.contacto,x.comuna,x.rol?"Rol "+x.rol:""].filter(Boolean).map(esc).join(" · ")}</div>
+        ${x.mensaje?`<div class="dicho">${esc(x.mensaje)}</div>`:""}
+        ${test.length?`<div class="datos">Resultado del test: <b>${esc(test[0])}</b></div>${test.length>1?`<details><summary>Ver respuestas del test</summary><ul>${test.slice(1).map(t=>`<li>${esc(t)}</li>`).join("")}</ul></details>`:""}`:""}
+        ${x.estimacion?`<div class="datos">Cotizador: ${esc(x.estimacion)}</div>`:""}
+        ${x.contactado?`<div class="gris" style="margin-top:6px">Contactado el ${cuando(x.contactado)}</div>`:""}
+        <label class="campo" style="margin-top:10px">Nota tuya<textarea data-nota rows="1" placeholder="Ej.: visita el jueves">${esc(x.nota||"")}</textarea></label>
+        <div class="fila">
+          ${tel?`<a class="btn pri mini" href="https://wa.me/${tel}?text=${encodeURIComponent(x.saludo||"")}" target="_blank" rel="noopener">Abrir WhatsApp</a>`:""}
+          ${mail?`<a class="btn pri mini" href="mailto:${esc(encodeURIComponent(x.contacto).replace("%40","@"))}?subject=${encodeURIComponent("Tu consulta en averarq.cl")}&body=${encodeURIComponent(x.saludo||"")}">Escribir correo</a>`:""}
+          ${x.estado!=="contactado"?`<button class="btn mini" data-est="contactado">✓ Contactado</button>`:""}
+          ${x.estado!=="nuevo"?`<button class="btn mini" data-est="nuevo">Volver a pendientes</button>`:""}
+          ${x.estado!=="descartado"?`<button class="btn mini" data-est="descartado">Descartar</button>`:`<button class="btn mini" data-borrar>Borrar para siempre</button>`}
+          <span class="msg" data-msg></span>
+        </div></div>`;
+    }).join(""):`<div class="card vacio">${({nuevo:"Nadie por contactar. Cuando alguien deje sus datos en la web, aparecerá aquí y te llegará un correo.",contactado:"Todavía no marcas a nadie como contactado.",descartado:"No hay descartados."})[potF]}</div>`;
+  }
+  $("#potFiltro").addEventListener("click",e=>{ const b=e.target.closest("button"); if(b){ potF=b.dataset.f; pintarPot(); } });
+  $("#potLista").addEventListener("click",async e=>{
+    const b=e.target.closest("button"); if(!b)return; const card=b.closest("[data-id]"), id=card.dataset.id, x=POT.find(p=>p.id===id);
+    try{
+      if(b.dataset.est){ b.disabled=true; const j=await api("/potenciales/"+encodeURIComponent(id),{method:"PUT",body:{estado:b.dataset.est}}); Object.assign(x,j.potencial); pintarPot(); }
+      else if(b.dataset.borrar!==undefined){ if(!confirm("¿Borrar para siempre la consulta de "+x.nombre+"? No se puede recuperar."))return; await api("/potenciales/"+encodeURIComponent(id),{method:"DELETE"}); POT=POT.filter(p=>p.id!==id); pintarPot(); }
+    }catch(err){ b.disabled=false; const m=card.querySelector("[data-msg]"); m.className="msg mal"; m.textContent=err.message; }
+  });
+  $("#potLista").addEventListener("change",async e=>{
+    if(e.target.dataset.nota===undefined)return; const card=e.target.closest("[data-id]"), m=card.querySelector("[data-msg]"), x=POT.find(p=>p.id===card.dataset.id);
+    try{ const j=await api("/potenciales/"+encodeURIComponent(x.id),{method:"PUT",body:{nota:e.target.value}}); x.nota=j.potencial.nota; m.className="msg ok"; m.textContent="Nota guardada ✓"; }
+    catch(err){ m.className="msg mal"; m.textContent="No se guardó la nota: "+err.message; }
   });
 
   // ---------- WHATSAPP ----------

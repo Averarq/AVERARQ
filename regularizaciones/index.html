@@ -326,11 +326,23 @@
   .res.si { background: var(--naranja); }
   .res.no { background: var(--medio); color: var(--claro); }
   .res h3 { font-family: var(--display); font-weight: 600; font-size: 1.6rem; line-height: 1.1; margin-bottom: 0.4rem; }
-  .res .btn-row { margin-top: 1.1rem; gap: 0.6rem; }
-  .res .btn { padding: 12px 18px; }
-  .res .b1 { background: var(--oscuro); color: #fff; }
-  .res.no .b1 { background: var(--naranja); }
-  .res .b2 { border: 1px solid currentColor; color: inherit; }
+  .envio { margin-top: 1.4rem; display: grid; gap: 0.85rem; }
+  .envio h3 { font-family: var(--display); font-weight: 600; font-size: 1.5rem; line-height: 1.1; }
+  .envio h3 + p { margin: -0.4rem 0 0.2rem; }
+  .envio label { display: block; font-weight: 500; font-size: 15px; }
+  .envio input, .envio textarea { display: block; width: 100%; margin-top: 5px; font: 400 16px/1.4 var(--body); color: var(--oscuro); background: #fff; border: 1px solid #8a8a83; border-radius: 2px; padding: 11px 12px; }
+  .envio textarea { resize: vertical; }
+  .envio ::placeholder { color: #6b6b65; }
+  .envio button { font: 600 17px var(--display); letter-spacing: 0.05em; background: var(--oscuro); color: #fff; border: 0; border-radius: 2px; padding: 15px; cursor: pointer; }
+  .envio button:hover { background: #33332f; }
+  .envio button:disabled { opacity: 0.6; cursor: wait; }
+  .envio-nota { font-size: 14px; color: #55554f; margin: 0; }
+  .envio-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .envio-msg { margin: 0.9rem 0 0; font-weight: 500; }
+  .envio-msg:empty { display: none; }
+  .envio-msg.err { color: #a32a00; }
+  .envio-msg.ok { background: #dfeadb; color: #1d3a16; padding: 1rem 1.2rem; border-radius: 2px; }
+  .envio-msg a { color: inherit; }
   .test [hidden] { display: none; }
   .zonas { align-items: center; }
   .test-pie { font-size: 14px; color: #55554f; margin: 1rem 0 0; }
@@ -380,12 +392,20 @@
       <div id="preguntas"></div>
       <div class="res" id="res" role="status" aria-live="polite">
         <h3 id="res-t">Responde y mira el resultado</h3>
-        <p id="res-p">Toma un minuto y no pide datos personales.</p>
-        <div class="btn-row" id="res-b" hidden>
-          <a class="btn b1" id="res-wa" target="_blank" rel="noopener" href="https://wa.me/56954317945">Enviar por WhatsApp</a>
-          <a class="btn b2" href="/?tipo=regularizacion#contacto">Dejar mis datos</a>
-        </div>
+        <p id="res-p">Toma un minuto. Ves el resultado sin dejar tus datos.</p>
       </div>
+      <form class="envio" id="caso" hidden novalidate>
+        <h3>Envíame tu caso</h3>
+        <p>Me llega con tus respuestas y te escribo yo por WhatsApp.</p>
+        <label for="ca-nombre">Nombre<input id="ca-nombre" name="nombre" autocomplete="name" maxlength="80"></label>
+        <label for="ca-contacto">WhatsApp<input id="ca-contacto" name="contacto" type="tel" autocomplete="tel" maxlength="120" placeholder="9 1234 5678"></label>
+        <label for="ca-comuna">Comuna<input id="ca-comuna" name="comuna" autocomplete="address-level2" maxlength="60"></label>
+        <label for="ca-mensaje">Algo más que deba saber (opcional)<textarea id="ca-mensaje" name="mensaje" rows="2" maxlength="1200"></textarea></label>
+        <div class="envio-hp" aria-hidden="true"><label>No llenar<input name="empresa" tabindex="-1" autocomplete="off"></label></div>
+        <button type="submit" id="ca-btn">Enviar mi caso</button>
+        <p class="envio-nota">Usaré tus datos solo para responder esta consulta.</p>
+      </form>
+      <p class="envio-msg" id="ca-msg" role="status" aria-live="polite"></p>
       <p class="test-pie">Resultado orientativo. Lo confirmo revisando tus antecedentes.</p>
       <noscript><p>El test necesita JavaScript. Escríbeme por WhatsApp y lo revisamos.</p></noscript>
     </div>
@@ -548,10 +568,10 @@
 <section id="contacto" class="cta-final">
   <div class="wrap">
     <h2>¿Tienes una obra <em>sin regularizar?</em></h2>
-    <p>Cuéntame tu caso. Reviso la factibilidad sin compromiso y te digo con franqueza por dónde va. Escríbeme directo o déjame tus datos y te contacto yo.</p>
+    <p>Cuéntame tu caso. Reviso la factibilidad sin compromiso y te digo con franqueza por dónde va. Haz el test y déjame tus datos, o escríbeme directo.</p>
     <div class="btn-row" style="justify-content:center;">
       <a href="https://wa.me/56954317945?text=Hola%20%2AAverarq%2A%3B%20quiero%20regularizar%20una%20propiedad%20y%20me%20gustar%C3%ADa%20conversar%20mi%20caso." class="btn btn-primary" target="_blank" rel="noopener">WhatsApp · +56 9 5431 7945</a>
-      <a href="/?tipo=regularizacion#contacto" class="btn btn-ghost">Dejar mis datos</a>
+      <a href="#test" class="btn btn-ghost">Hacer el test y enviar mi caso</a>
     </div>
   </div>
 </section>
@@ -578,7 +598,7 @@
     { k: 'zona', si: 'viv', t: '¿Dónde está?', o: [['u', 'Ciudad o pueblo'], ['p', 'Parcela o campo']] },
     { k: 'obs', t: '¿Está en zona de riesgo o tiene un reclamo pendiente en la municipalidad?', o: [['no', 'No'], ['si', 'Sí'], ['x', 'No sé']] }
   ];
-  var R = {}, cont = document.getElementById('preguntas'), $ = function (i) { return document.getElementById(i); };
+  var R = {}, resumen = [], enviado = false, cont = document.getElementById('preguntas'), $ = function (i) { return document.getElementById(i); };
 
   P.forEach(function (p) {
     var f = document.createElement('fieldset'), l = document.createElement('legend'), d = document.createElement('div');
@@ -622,7 +642,7 @@
     P.forEach(function (p) { p.el.hidden = v.indexOf(p) < 0; });
     var faltan = v.filter(function (p) { return !R[p.k]; }).length;
     if (!Object.keys(R).length) return;
-    $('res-b').hidden = faltan > 0;
+    $('caso').hidden = faltan > 0 || enviado;
     if (faltan) {
       res.className = 'res';
       $('res-t').textContent = faltan === 1 ? 'Falta una respuesta' : 'Faltan ' + faltan + ' respuestas';
@@ -631,12 +651,40 @@
     }
     var e = evaluar();
     res.className = 'res ' + e[0]; $('res-t').textContent = e[1]; $('res-p').textContent = e[2];
-    var txt = 'Test Ley del Mono: ' + e[1] + '.\n' + v.map(function (p) {
-      return p.t + ' ' + p.o.filter(function (o) { return o[0] === R[p.k]; })[0][1] + '.';
-    }).join('\n');
-    $('res-wa').href = 'https://wa.me/56954317945?text=' + encodeURIComponent('Hola Averarq; hice el test de la web y quiero regularizar.\n\n' + txt);
-    try { sessionStorage.setItem('avq_test', txt); } catch (x) {}
+    resumen = [e[1]].concat(v.map(function (p) {
+      return p.t + ' ' + p.o.filter(function (o) { return o[0] === R[p.k]; })[0][1];
+    }));
   }
+
+  /* Envío del caso → Worker averarq-backend → correo de Alejandro + Mensajería (Potenciales) + ORGANIZADOR */
+  var DESTINO = 'https://averarq-backend.ai-veradonoso.workers.dev/api/contacto';
+  var f = $('caso');
+  function decir(t, cls) { var m = $('ca-msg'); m.className = 'envio-msg ' + (cls || ''); m.textContent = t; }
+  f.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var c = function (n) { return f.elements[n].value.trim(); };
+    if (c('nombre').length < 2) { decir('Escribe tu nombre.', 'err'); f.elements.nombre.focus(); return; }
+    var num = c('contacto').replace(/\D/g, '');
+    if (num.length < 8 && c('contacto').indexOf('@') < 0) { decir('Revisa tu WhatsApp: faltan números.', 'err'); f.elements.contacto.focus(); return; }
+    $('ca-btn').disabled = true; decir('Enviando…');
+    var falla = function (t) {
+      decir((t || 'No se pudo enviar.') + ' ', 'err');
+      var a = document.createElement('a');
+      a.href = 'https://wa.me/56954317945?text=' + encodeURIComponent('Hola Averarq; hice el test de la web y quiero regularizar.\n\n' + resumen.join('\n'));
+      a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Escríbeme por WhatsApp';
+      $('ca-msg').appendChild(a);
+    };
+    fetch(DESTINO, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      nombre: c('nombre'), contacto: c('contacto'), comuna: c('comuna'), mensaje: c('mensaje'), empresa: c('empresa'),
+      tipo: 'Regularización', test: resumen, pagina: 'averarq.cl/regularizaciones (test)'
+    }) }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) { falla(j.error ? j.error.replace(/ Escríbenos por WhatsApp, por favor\.$/, '') : ''); return; }
+        enviado = true; f.hidden = true;
+        decir('Gracias, recibí tu caso. Te escribo por WhatsApp a la brevedad.', 'ok');
+      });
+    }).catch(function () { falla(''); }).then(function () { $('ca-btn').disabled = false; });
+  });
   pintar();
 })();
 </script>

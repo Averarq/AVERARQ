@@ -10,6 +10,8 @@
 //  · ENVÍO A PEDIDO desde /mensajeria, con mensaje propio opcional.
 //  · WHATSAPP CON UN TOQUE: deja el mensaje listo en una cola; se envía desde
 //    /mensajeria con el WhatsApp de siempre (no hay envío automático por WhatsApp).
+//  · POTENCIALES CLIENTES (v1.2): cada consulta de averarq.cl queda registrada aquí
+//    y Alejandro la contacta por WhatsApp. A ellos nunca se les escribe solo.
 //  · MODO PRUEBA: todo llega a correoPrueba y nada al cliente.
 //
 //  Regla de oro: solo se informa lo que el cliente YA puede ver en su portal.
@@ -17,16 +19,16 @@
 //
 //  Correo: API de Resend (secreto RESEND_API_KEY; dominio averarq.cl verificado).
 //  Claves KV: msj:config · msj:foto:<proyId> · msj:omit:<proyId> · msj:enviado:<…>
-//             msj:hist:<ts> · msj:wa:<ts> · msj:corrida:<fecha>
+//             msj:pot:<id> · msj:hist:<ts> · msj:wa:<ts> · msj:corrida:<fecha>
 // ============================================================================
 
-export const MENSAJES_VERSION = "v1.1";
+export const MENSAJES_VERSION = "v1.2";
 
 const TZ = "America/Santiago";
 const SEGUIMIENTO = "https://averarq.cl/seguimiento/?c=";
 const K = {
   cfg: "msj:config", foto: "msj:foto:", omit: "msj:omit:", env: "msj:enviado:",
-  hist: "msj:hist:", wa: "msj:wa:", corrida: "msj:corrida:",
+  hist: "msj:hist:", wa: "msj:wa:", pot: "msj:pot:", corrida: "msj:corrida:",
 };
 const TIPOS = ["pagos", "documentos", "hitos", "obra"];
 
@@ -395,6 +397,23 @@ ${codigo ? `<p style="margin:0 0 22px"><a href="${SEGUIMIENTO + encodeURICompone
     return correr(env);
   }
 
+  // ---------- POTENCIALES CLIENTES (consultas de averarq.cl) ----------
+  // Sin vencimiento: es el registro. Se borran solo a mano desde /mensajeria.
+  const ESTADOS_POT = ["nuevo", "contactado", "descartado"];
+  function saludoPotencial(c) {
+    const n = String(c.nombre || "").trim().split(/\s+/)[0] || "";
+    const tema = { "Construcción nueva": "tu proyecto de construcción", "Ampliación": "tu ampliación", "Regularización": "tu regularización", "Remodelación": "tu remodelación", "Comercial": "tu proyecto comercial" }[c.tipo] || "tu proyecto";
+    return `Hola ${n}, soy Alejandro Vera, arquitecto de Averarq. Recibí tu consulta en averarq.cl sobre ${tema}${c.comuna && c.comuna !== "Otra" ? " en " + c.comuna : ""}. ¿Te acomoda que conversemos tu caso?`;
+  }
+  async function guardarPotencial(kv, c) {
+    await kv.put(K.pot + c.id, JSON.stringify(Object.assign({}, c, { estado: "nuevo", nota: "", contactado: "" })));
+  }
+  async function listarPotenciales(kv) {
+    const ks = await h.listarTodo(kv, K.pot);
+    const vals = await Promise.all(ks.map((k) => kv.get(k.name)));
+    return vals.filter(Boolean).map((v) => JSON.parse(v)).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  }
+
   // ---------- RUTAS /api/mensajes/* (con el token maestro) ----------
   async function ruta(request, env, parts, url, origin, json) {
     const kv = env.DOCS_KV, m = request.method, sub = parts[2] || "";
@@ -474,6 +493,23 @@ ${codigo ? `<p style="margin:0 0 22px"><a href="${SEGUIMIENTO + encodeURICompone
       const vals = await Promise.all(ks.map((n) => kv.get(n)));
       return json({ historial: vals.filter(Boolean).map((v) => JSON.parse(v)) }, 200, origin);
     }
+    if (sub === "potenciales") {
+      if (m === "GET" && parts.length === 3) return json({ potenciales: (await listarPotenciales(kv)).map((c) => Object.assign({ saludo: saludoPotencial(c) }, c)) }, 200, origin);
+      const id = parts[3], v = id && parts.length === 4 ? await kv.get(K.pot + id) : null;
+      if (!v) return json({ error: "No encontré esa consulta." }, 404, origin);
+      if (m === "PUT") {
+        const b = await cuerpo(), c = JSON.parse(v);
+        if (b.estado !== undefined) {
+          if (!ESTADOS_POT.includes(b.estado)) return json({ error: "Estado no válido." }, 400, origin);
+          if (b.estado === "contactado" && c.estado !== "contactado") c.contactado = new Date().toISOString();
+          c.estado = b.estado;
+        }
+        if (b.nota !== undefined) c.nota = String(b.nota).trim().slice(0, 2000);
+        await kv.put(K.pot + id, JSON.stringify(c));
+        return json({ ok: true, potencial: c }, 200, origin);
+      }
+      if (m === "DELETE") { await kv.delete(K.pot + id); return json({ ok: true }, 200, origin); }
+    }
     if (sub === "whatsapp") {
       if (m === "GET" && parts.length === 3) {
         const ks = await h.listarTodo(kv, K.wa);
@@ -494,8 +530,11 @@ ${codigo ? `<p style="margin:0 0 22px"><a href="${SEGUIMIENTO + encodeURICompone
   // Aviso solo para el taller (no pasa por el modo prueba): lo usa el formulario de la web
   async function avisoInterno(env, { asunto, html, texto }) {
     const cfg = await leerCfg(env.DOCS_KV);
-    return enviarCorreo(env, cfg, { para: cfg.copia || cfg.correoPrueba, asunto, html, texto, interno: true });
+    const para = cfg.copia || cfg.correoPrueba;
+    const r = await enviarCorreo(env, cfg, { para, asunto, html, texto, interno: true });
+    await historial(env.DOCS_KV, { proyId: "", proyecto: "(consulta web)", tipo: "potencial", canal: "correo", para, asunto, lineas: [], ok: r.ok, error: r.error || "", prueba: false });
+    return r;
   }
 
-  return { ruta, tick, correr, diferencias, fotoDe, avisoInterno };
+  return { ruta, tick, correr, diferencias, fotoDe, avisoInterno, saludoPotencial, guardarPotencial, listarPotenciales };
 }

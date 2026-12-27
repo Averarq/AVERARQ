@@ -1,5 +1,6 @@
 // AVERARQ · Backend (Cloudflare Worker + KV, sin R2)
 // ============================================================================
+//  v14.2 · Cada consulta web queda además en Mensajería como potencial cliente (msj:pot:*) — 2026-12-27
 //  v14.1 · POST /api/contacto: formulario de averarq.cl → bandeja → ORGANIZADOR + aviso por correo — 2026-12-22
 //  v14 · MENSAJERÍA: avisos al cliente (novedades 20:00, recordatorio de cuotas, a pedido) — 2026-12-16
 //  v13.3 · /api/seguimiento entrega soloObra (proyecto solo de construcción) — 2026-12-01
@@ -69,6 +70,7 @@
 //   GET    /api/version               -> versión del Worker y del GESTOR que sirve (público, sin datos)
 //   GET    /api/mensajes[/previa|/historial|/whatsapp]  -> mensajería (ver src/mensajes.js)
 //   PUT    /api/mensajes/config       -> interruptores, contactos y plantillas
+//   GET    /api/mensajes/potenciales  -> consultas de la web (PUT /:id = estado y nota, DELETE /:id)
 //   POST   /api/mensajes/enviar|recordar|omitir|probar|correr|whatsapp/:id/hecho
 //   POST   /api/contacto              -> (PÚBLICA) consulta del formulario de averarq.cl
 //   GET    /api/contacto              -> consultas web que el ORGANIZADOR aún no importa
@@ -83,7 +85,7 @@ import GESTOR_HTML from "./gestor.html";
 import BOLETAS_PROMPT from "./boletas_prompt.js";
 import { crearMensajeria, MENSAJES_VERSION } from "./mensajes.js";
 
-const BACKEND_VERSION = "v14.1";
+const BACKEND_VERSION = "v14.2";
 
 // Entrega el GESTOR inyectando el origen del propio Worker como URL de la nube
 function servirGestor(origin) {
@@ -442,13 +444,27 @@ function limpio(v, max) {
 }
 const escHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+// "9 5431 7945" → 56954317945 · si no parece un celular chileno devuelve ""
+function celularCL(t) {
+  if (String(t).includes("@")) return "";
+  let d = String(t || "").replace(/\D/g, "");
+  if (d.length === 8) d = "9" + d;
+  if (d.length === 9 && d[0] === "9") d = "56" + d;
+  return /^569\d{8}$/.test(d) ? d : "";
+}
 async function avisarConsulta(env, c) {
   const filas = [["Nombre", c.nombre], ["Contacto", c.contacto], ["Comuna", c.comuna], ["Tipo", c.tipo], ["Rol", c.rol],
     ["Mensaje", c.mensaje], ["Cotizador", c.estimacion], ["Llegó desde", c.pagina]].filter((f) => f[1]);
-  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#212322"><p style="font-size:18px;font-weight:bold;border-left:5px solid #FC4C02;padding-left:10px">Nueva consulta desde averarq.cl</p><table cellpadding="6">` +
-    filas.map((f) => `<tr><td style="color:#777;vertical-align:top">${f[0]}</td><td><b>${escHtml(f[1])}</b></td></tr>`).join("") +
-    `</table><p>Al abrir el ORGANIZADOR aparece como contacto nuevo.</p></div>`;
-  const r = await MSJ.avisoInterno(env, { asunto: `Nueva consulta web · ${c.nombre}${c.comuna ? " · " + c.comuna : ""}`, html, texto: filas.map((f) => f[0] + ": " + f[1]).join("\n") });
+  const tel = celularCL(c.contacto), panel = "https://averarq.cl/mensajeria/?t=potenciales";
+  const wa = tel ? "https://wa.me/" + tel + "?text=" + encodeURIComponent(MSJ.saludoPotencial(c)) : "";
+  const boton = (href, txt, fondo) => `<a href="${escHtml(href)}" style="background:${fondo};color:#fff;text-decoration:none;font-weight:bold;padding:11px 18px;border-radius:8px;display:inline-block;margin:0 8px 8px 0">${txt}</a>`;
+  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#212322"><p style="font-size:18px;font-weight:bold">Nuevo potencial cliente desde averarq.cl</p><table cellpadding="6">` +
+    filas.map((f) => `<tr><td style="color:#777;vertical-align:top">${f[0]}</td><td><b>${escHtml(f[1])}</b></td></tr>`).join("") + `</table>` +
+    (c.test && c.test.length ? `<p style="margin:16px 0 6px;font-weight:bold">Test Ley del Mono</p><ul style="margin:0 0 12px;padding-left:20px">${c.test.map((t) => `<li>${escHtml(t)}</li>`).join("")}</ul>` : "") +
+    `<p style="margin:18px 0 0">${wa ? boton(wa, "Escribirle por WhatsApp", "#1f8a4c") : ""}${boton(panel, "Ver en Mensajería", "#212322")}</p>` +
+    `<p style="color:#777;font-size:13px">También aparece como contacto nuevo al abrir el ORGANIZADOR.</p></div>`;
+  const texto = filas.map((f) => f[0] + ": " + f[1]).concat(c.test && c.test.length ? ["", "Test Ley del Mono:", ...c.test.map((t) => "- " + t)] : [], wa ? ["", "WhatsApp: " + wa] : [], ["", "Mensajería: " + panel]).join("\n");
+  const r = await MSJ.avisoInterno(env, { asunto: `Potencial cliente: ${c.nombre} · ${c.tipo}${c.comuna ? " · " + c.comuna : ""}`, html, texto });
   if (!r.ok) console.log("aviso consulta web:", r.error);
 }
 
@@ -480,7 +496,14 @@ async function recibirContacto(request, env, ctx, origin) {
       rol: limpio(b.rol, 30), mensaje: limpio(b.mensaje, 1500),
       estimacion: limpio(b.estimacion, 200), pagina: limpio(b.pagina, 120),
     };
-    await kv.put("webcontacto:" + id, JSON.stringify(c));
+    // Respuestas del test de /regularizaciones: lista corta de frases
+    c.test = (Array.isArray(b.test) ? b.test : []).slice(0, 12).map((t) => limpio(t, 180)).filter(Boolean);
+    // 1) registro permanente en Mensajería  2) bandeja que importa el ORGANIZADOR
+    //    (ahí el test va dentro del mensaje, que es lo que el ORGANIZADOR muestra)
+    await MSJ.guardarPotencial(kv, c);
+    const org = Object.assign({}, c, { mensaje: [c.mensaje, c.test.length ? "Test Ley del Mono: " + c.test.join(" · ") : ""].filter(Boolean).join(" — ") });
+    delete org.test;
+    await kv.put("webcontacto:" + id, JSON.stringify(org));
     const aviso = avisarConsulta(env, c).catch((e) => console.log("aviso consulta web:", e && e.message));
     if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(aviso); else await aviso;
     return json({ ok: true }, 201, origin);
@@ -1282,6 +1305,9 @@ export default {
             // Mensajería: interruptores, contactos de los clientes y plantillas
             const msjRaw = await kv.get("msj:config");
             await push(',"mensajes":' + (msjRaw || "null"));
+
+            // Potenciales clientes: consultas recibidas desde la web
+            await push(',"potenciales":' + JSON.stringify(await MSJ.listarPotenciales(kv)));
 
             // Bandeja de boletas: lo leído que todavía no se asigna a una obra.
             // Las fotos viajan solo con ?docs=1, como el contenido de los documentos.
