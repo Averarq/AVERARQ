@@ -28,7 +28,7 @@
   "description": "Arquitecto con obra construida en Catemu, Valle del Aconcagua. Diseño de viviendas y regularizaciones ante la DOM. Varios proyectos en la comuna. Arquitecto PUCV. Conversemos tu proyecto.",
   "url": "https://averarq.cl/arquitecto-catemu/",
   "founder": {"@type":"Person","name":"Alejandro Vera Donoso","jobTitle":"Arquitecto","alumniOf":"Pontificia Universidad Católica de Valparaíso"},
-  "areaServed": {"@type":"City","name":"Catemu"},
+  "areaServed": {"@type":"City","name":"Catemu","containedInPlace":{"@type":"AdministrativeArea","name":"Región de Valparaíso"}},
   "serviceType": "Diseño de viviendas y regularización de obras",
   "telephone": "+56954317945",
   "sameAs": ["https://instagram.com/averarq","https://www.linkedin.com/in/a-vera-donoso/"]
@@ -77,6 +77,8 @@
   .proyecto-box p { color: var(--gris); font-size: 0.97rem; }
   .zonas { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.5rem; }
   .zona { font-size: 0.9rem; color: var(--gris); border: 0.5px solid rgba(255,255,255,0.12); padding: 5px 14px; border-radius: 2px; }
+  a.zona { color: var(--claro); border-color: rgba(255,255,255,0.3); text-decoration: none; }
+  a.zona:hover { color: var(--naranja); border-color: var(--naranja); }
   .cta-final { text-align: center; padding: 5rem 0; }
   .cta-final p { margin: 0 auto 2.25rem; color: var(--gris); }
   footer { padding: 2.5rem 2rem; text-align: center; color: var(--gris); font-size: 0.85rem; }
@@ -138,8 +140,9 @@
     <h2>Con base en Llay-Llay, <em>cubro toda la zona.</em></h2>
     <p>Trabajo en Catemu y todo el Valle del Aconcagua, con cobertura amplia en la V Región.</p>
     <div class="zonas">
-      <span class="zona">Llay-Llay</span><span class="zona">Catemu</span><span class="zona">San Felipe</span><span class="zona">Los Andes</span><span class="zona">Rinconada</span><span class="zona">Quillota</span><span class="zona">La Calera</span><span class="zona">Nogales</span><span class="zona">Hijuelas</span>
+      <a class="zona" href="/arquitecto-llay-llay/">Llay-Llay</a><a class="zona" href="/arquitecto-catemu/">Catemu</a><a class="zona" href="/arquitecto-san-felipe/">San Felipe</a><a class="zona" href="/arquitecto-los-andes/">Los Andes</a><a class="zona" href="/arquitecto-rinconada/">Rinconada</a><a class="zona" href="/arquitecto-quillota/">Quillota</a><a class="zona" href="/arquitecto-la-calera/">La Calera</a><a class="zona" href="/arquitecto-nogales/">Nogales</a><a class="zona" href="/arquitecto-hijuelas/">Hijuelas</a>
     </div>
+    <p style="margin-top:1.5rem;"><a href="/arquitecto-region-de-valparaiso/" style="color:var(--naranja);text-decoration:none;">Ver las comunas donde trabajo en la Región de Valparaíso →</a></p>
   </div>
 </section>
 
